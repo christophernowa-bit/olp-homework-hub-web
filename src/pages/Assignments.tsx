@@ -2106,7 +2106,41 @@ function StudentAssignments() {
   )
 }
 
+
+// Fallback for browsers without native content-sized textareas.
+function useAssignmentTextareaSizing() {
+  useEffect(() => {
+    if (CSS.supports('field-sizing', 'content')) return
+    const selector = '.assignment-form .work-editor textarea, .assignment-submission-form .work-editor textarea, .assignment-instructions .qa-answer textarea, .assignment-marking-key textarea, .assignment-teacher-review textarea'
+    let frame = 0
+    const fit = () => {
+      frame = 0
+      document.querySelectorAll<HTMLTextAreaElement>(selector).forEach(element => {
+        if (!element.getClientRects().length) return
+        element.style.height = 'auto'
+        const style = getComputedStyle(element)
+        element.style.height = Math.ceil(element.scrollHeight + parseFloat(style.borderTopWidth) + parseFloat(style.borderBottomWidth)) + 'px'
+        element.style.overflowY = 'hidden'
+        element.style.resize = 'none'
+      })
+    }
+    const schedule = () => { if (!frame) frame = requestAnimationFrame(fit) }
+    const observer = new MutationObserver(schedule)
+    observer.observe(document.body, { childList: true, subtree: true, characterData: true })
+    document.addEventListener('input', schedule)
+    window.addEventListener('resize', schedule)
+    schedule()
+    return () => {
+      observer.disconnect()
+      document.removeEventListener('input', schedule)
+      window.removeEventListener('resize', schedule)
+      cancelAnimationFrame(frame)
+    }
+  }, [])
+}
+
 export default function Assignments() {
+  useAssignmentTextareaSizing()
   const [role, setRole] = useState<UserRole | null>(null)
   const [error, setError] = useState('')
 

@@ -3131,3 +3131,31 @@
 .compact-resource-list { display: grid; gap: 8px; }
 .compact-resource { padding: 12px 14px; border-radius: 12px; }
 @media (max-width: 640px) { .academic-chip-grid, .academic-year-grid { grid-template-columns: 1fr 1fr; } .compact-resource { align-items: flex-start; } }
+
+/* Assignment writing areas: grow and shrink with their full content. */
+.assignment-form .work-editor textarea,
+.assignment-submission-form .work-editor textarea,
+.assignment-instructions .qa-answer textarea,
+.assignment-marking-key textarea,
+.assignment-teacher-review textarea {
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 120px;
+  font-size: 1rem;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.assignment-marking-key textarea { min-height: 380px; }
+@supports (field-sizing: content) {
+  .assignment-form .work-editor textarea,
+  .assignment-submission-form .work-editor textarea,
+  .assignment-instructions .qa-answer textarea,
+  .assignment-marking-key textarea,
+  .assignment-teacher-review textarea {
+    field-sizing: content;
+    height: auto;
+    max-height: none;
+    overflow-y: hidden;
+    resize: none !important;
+  }
+}
