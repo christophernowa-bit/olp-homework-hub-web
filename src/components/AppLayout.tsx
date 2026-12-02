@@ -129,6 +129,7 @@ export default function AppLayout() {
           </NavLink>
           {(userRole === 'teacher' || userRole === 'platform_owner') && <NavLink to="/resources/manage" className={({isActive}) => `nav-item${isActive ? ' active' : ''}`}><BookOpen size={18}/>Manage My Resources</NavLink>}
 
+          <NavLink to="/library" className="nav-item"><BookOpen size={18}/>All Resources</NavLink>
           <NavLink
             to="/settings"
             className={({ isActive }) =>
