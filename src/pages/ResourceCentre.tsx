@@ -358,8 +358,8 @@ export default function ResourceCentre({ manage = false }: { manage?: boolean })
   async function withdrawPublic(resource: {id:string}) {
     if (!manage || currentRole !== 'platform_owner') return
     if (!window.confirm('Withdraw this resource from the public library? Classroom access will remain unchanged.')) return
-    const {error}=await supabase.from('public_resource_catalog').delete().eq('resource_id',resource.id)
-    if(error) setError(error.message);else {setMessage('Resource withdrawn from public library.');await refreshPublicEntries()}
+    const {data,error}=await supabase.from('public_resource_catalog').delete().eq('resource_id',resource.id).select('resource_id')
+    if(error) setError(error.message);else if(!data?.length) {setError('No public entry was removed. Refresh the list and check your permissions.');await refreshPublicEntries()} else {setMessage('Resource withdrawn from public library.');await refreshPublicEntries()}
   }
   function canManageResource(resource: Resource) {
     if (!manage) return false
@@ -622,6 +622,7 @@ export default function ResourceCentre({ manage = false }: { manage?: boolean })
 
       const link = form.resource_type === 'video' ? form.external_url.trim() : ''
       if (link) { const url = new URL(link); if(url.protocol !== 'https:' || url.username || url.password || link.length > 2048) throw new Error('Enter a valid HTTPS video link.'); if(file || files.length) throw new Error('Choose either a link or a video upload, not both.'); }
+      if (form.resource_type === 'video' && file && !file.type.startsWith('video/')) throw new Error('Select a supported video file.')
       if (form.resource_type === 'video' && !link && !file && !files.length && !editing?.file_path) throw new Error('Paste a video link or select a video file.')
       if (!editing && files.length > 0) {
         const count = await saveBulkResources(curriculum, level, subject)
@@ -692,9 +693,8 @@ export default function ResourceCentre({ manage = false }: { manage?: boolean })
         await callResources('PATCH', currentRole!, payload)
 
         if (
-          fileDetails &&
           oldFilePath &&
-          oldFilePath !== fileDetails.filePath
+          (link || (fileDetails && oldFilePath !== fileDetails.filePath))
         ) {
           await removeUploadedFile(oldFilePath)
         }
@@ -1403,7 +1403,7 @@ export default function ResourceCentre({ manage = false }: { manage?: boolean })
                 multiple={!editing && form.resource_type !== "video"}
                 onChange={(event) => {
                   const selected = Array.from(event.target.files ?? [])
-                  if (editing) setFile(selected[0] ?? null)
+                  if (editing || form.resource_type === 'video') {setFile(selected[0] ?? null);setFiles([])}
                   else setFiles(selected)
                 }}
               />
