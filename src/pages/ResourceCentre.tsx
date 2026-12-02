@@ -975,35 +975,38 @@ export default function ResourceCentre() {
     (teacher) => !sharedTeacherIds.includes(teacher.id),
   )
 
-  const filteredResources = useMemo(() => {
-    const term =
-      search.trim().toLowerCase()
-
-    if (!term) return resources
-
-    return resources.filter((resource) => {
-      return [
-        resource.title,
-        resource.description,
-        resource.curriculum,
-        resource.level,
-        resource.year,
-        resource.subject,
-        resource.resource_type,
-        resource.file_name,
-      ]
-        .filter(
-          (value) =>
-            value !== null &&
-            value !== undefined,
-        )
-        .some((value) =>
-          String(value)
-            .toLowerCase()
-            .includes(term),
-        )
-    })
-  }, [resources, search])
+  const [libraryType, setLibraryType] = useState('')
+  const [libraryCurriculum, setLibraryCurriculum] = useState('')
+  const [librarySubject, setLibrarySubject] = useState('')
+  const [libraryLevel, setLibraryLevel] = useState('')
+  const [libraryYear, setLibraryYear] = useState('')
+  const categories = [
+    { label: 'Textbooks', types: ['textbook'] },
+    { label: 'Past papers', types: ['past_paper'] },
+    { label: 'Video lessons', types: ['video'] },
+    { label: 'Worksheets', types: ['worksheet'] },
+    { label: 'Revision notes', types: ['revision', 'lesson_note'] },
+    { label: 'Marking schemes', types: ['mark_scheme'] },
+    { label: 'Teacher resources', types: ['lesson_plan', 'scheme_of_work', 'presentation'] },
+    { label: 'Assessments', types: ['assessment'] },
+    { label: 'Audio resources', types: ['audio'] },
+    { label: 'Other resources', types: ['document', 'image', 'other'] },
+  ]
+  const activeCategory = categories.find(category => category.label === libraryType)
+  const filteredResources = resources.filter(resource => {
+    if (activeCategory && !activeCategory.types.includes(resource.resource_type)) return false
+    if (libraryCurriculum && resource.curriculum !== libraryCurriculum) return false
+    if (librarySubject && resource.subject !== librarySubject) return false
+    if (libraryLevel && resource.level !== libraryLevel) return false
+    if (libraryYear && String(resource.year) !== libraryYear) return false
+    const haystack = [resource.title, resource.description, resource.curriculum, resource.level, resource.year, resource.subject, resource.resource_type, resourceTypeOptions.find(option => option.value === resource.resource_type)?.label, resource.file_name].join(' ').toLowerCase()
+    return search.trim().toLowerCase().split(/\s+/).every(word => haystack.includes(word))
+  })
+  const filterValues = (key: 'curriculum' | 'subject' | 'level' | 'year') =>
+    Array.from(new Set(resources.filter(resource => key !== 'level' || !libraryCurriculum || resource.curriculum === libraryCurriculum).map(resource => resource[key]).filter(value => value !== null && value !== '').map(String))).sort((a,b) => key === 'year' ? b.localeCompare(a) : a.localeCompare(b, undefined, { numeric: true }))
+  useEffect(() => {
+    setBrowseClass(''); setBrowseSubject(''); setBrowseYear('')
+  }, [search, libraryType, libraryCurriculum, librarySubject, libraryLevel, libraryYear])
 
   const resourceGroups = useMemo(() => {
     const groups = new Map<string, Map<string, Map<string, Resource[]>>>()
@@ -1542,9 +1545,23 @@ export default function ResourceCentre() {
                     event.target.value,
                   )
                 }
-                placeholder="Search title, class, subject or year"
+                placeholder="Search title, topic, keyword or filename"
               />
             </div>
+          </div>
+
+          <div className="library-category-grid" aria-label="Resource categories">
+            <button type="button" aria-pressed={!libraryType} onClick={() => setLibraryType('')}>All resources <small>{resources.length}</small></button>
+            {categories.map(category => <button type="button" key={category.label} aria-pressed={libraryType === category.label} onClick={() => setLibraryType(category.label)}><BookOpen size={18}/><span>{category.label}</span><small>{resources.filter(resource => category.types.includes(resource.resource_type)).length}</small></button>)}
+          </div>
+          <div className="library-filter-grid">
+            {([
+              ['Curriculum', 'curriculum', libraryCurriculum, (value: string) => { setLibraryCurriculum(value); setLibraryLevel('') }],
+              ['Subject', 'subject', librarySubject, setLibrarySubject],
+              ['Level', 'level', libraryLevel, setLibraryLevel],
+              ['Year', 'year', libraryYear, setLibraryYear],
+            ] as const).map(([label, key, value, setter]) => <label key={key}>{label}<select value={value} onChange={event => setter(event.target.value)}><option value="">All {label.toLowerCase()}s</option>{filterValues(key).map(option => <option key={option} value={option}>{option}</option>)}</select></label>)}
+            <button type="button" onClick={() => { setSearch(''); setLibraryType(''); setLibraryCurriculum(''); setLibrarySubject(''); setLibraryLevel(''); setLibraryYear('') }}>Clear filters</button>
           </div>
 
           {!loading &&
@@ -1553,12 +1570,12 @@ export default function ResourceCentre() {
               <div className="empty-state">
                 <FolderOpen size={32} />
                 <strong>
-                  {search
+                  {(search || libraryType || libraryCurriculum || librarySubject || libraryLevel || libraryYear)
                     ? 'No matching resources'
                     : 'No resources yet'}
                 </strong>
                 <p>
-                  {search
+                  {(search || libraryType || libraryCurriculum || librarySubject || libraryLevel || libraryYear)
                     ? 'Try a different search.'
                     : currentRole === 'student'
                       ? 'No learning resources have been assigned to your class yet.'
