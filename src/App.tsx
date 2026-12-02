@@ -28,7 +28,10 @@ export default function App() {
           <Route path="/classes" element={<Classes />} />
           <Route path="/assignments" element={<Assignments />} />
           <Route path="/discussions" element={<Discussions />} />
-          <Route path="/resources" element={<ResourceCentre />} />
+          <Route path="/resources" element={<ResourceCentre key="browse" />} />
+          <Route element={<RoleRoute allowedRoles={['teacher', 'platform_owner']} />}>
+            <Route path="/resources/manage" element={<ResourceCentre key="manage" manage />} />
+          </Route>
           <Route path="/settings" element={<Settings />} />
           <Route element={<RoleRoute allowedRoles={['teacher']} />}>
             <Route path="/support" element={<TeacherSupport />} />
