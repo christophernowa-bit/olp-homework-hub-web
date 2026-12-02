@@ -344,12 +344,21 @@ export default function ResourceCentre({ manage = false }: { manage?: boolean })
       const {error} = await supabase.from('public_resource_catalog').upsert({resource_id:resource.id,title:resource.title,description:resource.description,curriculum:resource.curriculum,subject:resource.subject,level:resource.level,year:resource.year,resource_type:resource.resource_type,external_url,public_file_path})
       if(error) throw error
       setMessage('Resource approved for the public library.')
+      await refreshPublicEntries()
     } catch(err) {setError(err instanceof Error?err.message:'Public approval failed.')}
   }
-  async function withdrawPublic(resource: Resource) {
+  const [publicEntries, setPublicEntries] = useState<{resource_id:string;title:string}[]>([])
+  async function refreshPublicEntries() {
+    const {data,error} = await supabase.from('public_resource_catalog').select('resource_id,title').order('title')
+    if(error) {setError(error.message);return}
+    setPublicEntries(data??[])
+  }
+  useEffect(()=>{if(manage && currentRole==='platform_owner') void refreshPublicEntries()},[manage,currentRole])
+  async function withdrawPublic(resource: {id:string}) {
     if (!manage || currentRole !== 'platform_owner') return
+    if (!window.confirm('Withdraw this resource from the public library? Classroom access will remain unchanged.')) return
     const {error}=await supabase.from('public_resource_catalog').delete().eq('resource_id',resource.id)
-    if(error) setError(error.message);else setMessage('Resource withdrawn from public library.')
+    if(error) setError(error.message);else {setMessage('Resource withdrawn from public library.');await refreshPublicEntries()}
   }
   function canManageResource(resource: Resource) {
     if (!manage) return false
@@ -1101,6 +1110,12 @@ export default function ResourceCentre({ manage = false }: { manage?: boolean })
         </div>
       )}
 
+      {manage && currentRole === 'platform_owner' && <section className="panel" style={{marginBottom:20}}>
+        <h3>Public Library — Published Resources</h3>
+        <p className="muted">Withdraw public access here without deleting classroom resources.</p>
+        {publicEntries.length===0 ? <p>No publicly approved resources.</p> : publicEntries.map(entry=><div key={entry.resource_id} style={{display:'flex',alignItems:'center',justifyContent:'space-between',gap:12,flexWrap:'wrap',padding:'12px 0',borderBottom:'1px solid #ddd'}}><strong>{entry.title}</strong><button type="button" style={{background:'#b91c1c',color:'white',border:0,borderRadius:8,padding:'10px 14px',cursor:'pointer'}} onClick={()=>void withdrawPublic({id:entry.resource_id})}>Withdraw from public library</button></div>)}
+        <button type="button" onClick={()=>void refreshPublicEntries()}>Refresh public list</button>
+      </section>}
       {manage && showForm && (
         <section className="panel resource-form-panel">
           <div className="panel-heading">
