@@ -1,3 +1,4 @@
+import PublicLibrary from './pages/PublicLibrary'
 import { Navigate, Route, Routes } from 'react-router-dom'
 import Dashboard from './pages/Dashboard'
 import Classes from './pages/Classes'
@@ -20,6 +21,8 @@ export default function App() {
   return (
     <Routes>
       <Route path="/" element={<Landing />} />
+      <Route path="/library" element={<PublicLibrary />} />
+      <Route path="/library/:id" element={<PublicLibrary />} />
       <Route path="/login" element={<Login />} />
 
       <Route element={<ProtectedRoute />}>
