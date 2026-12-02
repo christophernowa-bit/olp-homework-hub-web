@@ -321,6 +321,36 @@ export default function ResourceCentre({ manage = false }: { manage?: boolean })
     }
   }
 
+  async function approvePublic(resource: Resource) {
+    if (!manage || currentRole !== 'platform_owner') return
+    if (!window.confirm('Confirm that this material is authorised for public distribution and contains no private information.')) return
+    try {
+      let external_url: string | null = null
+      let public_file_path: string | null = null
+      if (resource.resource_type === 'video') {
+        const input = window.prompt('Paste the public Learning Studio lesson URL')
+        if (!input) return
+        const url = new URL(input)
+        if (url.origin !== 'https://olpmathsstudio.pages.dev') throw new Error('Use an HTTPS Learning Studio share link.')
+        external_url = url.href
+      } else {
+        if (!resource.file_path) throw new Error('This resource has no file.')
+        const {data,error} = await supabase.storage.from('resources').download(resource.file_path)
+        if(error) throw error
+        public_file_path = resource.id + '/' + crypto.randomUUID()
+        const upload = await supabase.storage.from('approved-resources').upload(public_file_path,data,{contentType:resource.mime_type??'application/octet-stream'})
+        if(upload.error) throw upload.error
+      }
+      const {error} = await supabase.from('public_resource_catalog').upsert({resource_id:resource.id,title:resource.title,description:resource.description,curriculum:resource.curriculum,subject:resource.subject,level:resource.level,year:resource.year,resource_type:resource.resource_type,external_url,public_file_path})
+      if(error) throw error
+      setMessage('Resource approved for the public library.')
+    } catch(err) {setError(err instanceof Error?err.message:'Public approval failed.')}
+  }
+  async function withdrawPublic(resource: Resource) {
+    if (!manage || currentRole !== 'platform_owner') return
+    const {error}=await supabase.from('public_resource_catalog').delete().eq('resource_id',resource.id)
+    if(error) setError(error.message);else setMessage('Resource withdrawn from public library.')
+  }
   function canManageResource(resource: Resource) {
     if (!manage) return false
     return (
@@ -1591,7 +1621,7 @@ export default function ResourceCentre({ manage = false }: { manage?: boolean })
                 {!browseClass && Array.from(resourceGroups.entries()).map(([className, subjectMap]) => { const count = Array.from(subjectMap.values()).reduce((n, years) => n + Array.from(years.values()).reduce((m, items) => m + items.length, 0), 0); return <button type="button" className="academic-browser-card" key={className} onClick={() => { setBrowseClass(className); setBrowseSubject(''); setBrowseYear('') }}><FolderOpen size={22} /><span><strong>{className}</strong><small>{count} resource{count === 1 ? '' : 's'}</small></span></button> })}
                 {browseClass && !browseSubject && <div className="academic-browser-stage"><button type="button" className="academic-back" onClick={() => setBrowseClass('')}>← All classes</button><h3>{browseClass}</h3><div className="academic-chip-grid">{Array.from(resourceGroups.get(browseClass)?.entries() ?? []).map(([subject, years]) => { const count = Array.from(years.values()).reduce((n, items) => n + items.length, 0); return <button type="button" className="academic-subject-chip" key={subject} onClick={() => setBrowseSubject(subject)}><BookOpen size={17} /><span>{subject}</span><small>{count}</small></button> })}</div></div>}
                 {browseClass && browseSubject && !browseYear && <div className="academic-browser-stage"><button type="button" className="academic-back" onClick={() => setBrowseSubject('')}>← {browseClass}</button><h3>{browseSubject}</h3><div className="academic-year-grid">{Array.from(resourceGroups.get(browseClass)?.get(browseSubject)?.entries() ?? []).sort(([a],[b]) => b.localeCompare(a)).map(([year, items]) => <button type="button" className="academic-year-card" key={year} onClick={() => setBrowseYear(year)}><strong>{year}</strong><small>{items.length} item{items.length === 1 ? '' : 's'}</small></button>)}</div></div>}
-                {browseClass && browseSubject && browseYear && <div className="academic-browser-stage"><button type="button" className="academic-back" onClick={() => setBrowseYear('')}>← {browseSubject}</button><div className="academic-stage-heading"><div><h3>{browseYear}</h3><p>{browseClass} · {browseSubject}</p></div></div><div className="resource-list compact-resource-list">{(resourceGroups.get(browseClass)?.get(browseSubject)?.get(browseYear) ?? []).map((resource) => <article className="resource-item compact-resource" key={resource.id}><div className="resource-item-icon"><FileText size={18} /></div><div className="resource-item-content"><strong>{resource.title}</strong>{resource.description && <small>{resource.description}</small>}</div><div className="resource-actions">{resource.file_path && <><button type="button" title="View" onClick={() => openResource(resource)}><Eye size={16} /></button><button type="button" title="Download" onClick={() => downloadResource(resource)}><Download size={16} /></button></>}{manage && currentRole === 'platform_owner' && resource.created_by === currentUserId && <button type="button" title="Share / Send for Review" onClick={() => openSharePanel(resource)}><Share2 size={16} /></button>}{canManageResource(resource) && <><button type="button" title="Edit" onClick={() => openEditForm(resource)}><Edit3 size={16} /></button><button type="button" onClick={() => togglePublished(resource)}>{resource.is_published ? 'Unpublish' : 'Publish'}</button><button type="button" title="Delete" onClick={() => deleteResource(resource)}><Trash2 size={16} /></button></>}</div></article>)}</div></div>}
+                {browseClass && browseSubject && browseYear && <div className="academic-browser-stage"><button type="button" className="academic-back" onClick={() => setBrowseYear('')}>← {browseSubject}</button><div className="academic-stage-heading"><div><h3>{browseYear}</h3><p>{browseClass} · {browseSubject}</p></div></div><div className="resource-list compact-resource-list">{(resourceGroups.get(browseClass)?.get(browseSubject)?.get(browseYear) ?? []).map((resource) => <article className="resource-item compact-resource" key={resource.id}><div className="resource-item-icon"><FileText size={18} /></div><div className="resource-item-content"><strong>{resource.title}</strong>{resource.description && <small>{resource.description}</small>}</div><div className="resource-actions">{resource.file_path && <><button type="button" title="View" onClick={() => openResource(resource)}><Eye size={16} /></button><button type="button" title="Download" onClick={() => downloadResource(resource)}><Download size={16} /></button></>}{manage && currentRole === 'platform_owner' && resource.created_by === currentUserId && <button type="button" title="Share / Send for Review" onClick={() => openSharePanel(resource)}><Share2 size={16} /></button>}{manage && currentRole === 'platform_owner' && !['textbook','assessment'].includes(resource.resource_type) && <><button type="button" onClick={()=>void approvePublic(resource)}>Approve public</button><button type="button" onClick={()=>void withdrawPublic(resource)}>Withdraw public</button></>}{canManageResource(resource) && <><button type="button" title="Edit" onClick={() => openEditForm(resource)}><Edit3 size={16} /></button><button type="button" onClick={() => togglePublished(resource)}>{resource.is_published ? 'Unpublish' : 'Publish'}</button><button type="button" title="Delete" onClick={() => deleteResource(resource)}><Trash2 size={16} /></button></>}</div></article>)}</div></div>}
               </div>
             )}
         </div>
