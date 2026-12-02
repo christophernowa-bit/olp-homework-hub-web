@@ -201,6 +201,7 @@ export const subjectOptions = [
 ]
 
 export const resourceTypeOptions = [
+  { value: 'syllabus', label: 'Syllabus' },
   { value: 'document', label: 'Document' },
   { value: 'worksheet', label: 'Worksheet' },
   { value: 'past_paper', label: 'Past Paper' },
