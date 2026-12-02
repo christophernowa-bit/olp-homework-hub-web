@@ -23,6 +23,7 @@ import {
 } from '../resourceOptions'
 
 type Resource = {
+  external_url?: string | null
   id: string
   title: string
   description: string | null
@@ -53,6 +54,7 @@ type TeacherProfile = {
 }
 
 type ResourceForm = {
+  external_url: string
   title: string
   description: string
   curriculum: string
@@ -67,6 +69,7 @@ type ResourceForm = {
 }
 
 const emptyForm: ResourceForm = {
+  external_url: '',
   title: '',
   description: '',
   curriculum: '',
@@ -327,11 +330,9 @@ export default function ResourceCentre({ manage = false }: { manage?: boolean })
     try {
       let external_url: string | null = null
       let public_file_path: string | null = null
-      if (resource.resource_type === 'video') {
-        const input = window.prompt('Paste the public Learning Studio lesson URL')
-        if (!input) return
-        const url = new URL(input)
-        if (url.origin !== 'https://olpmathsstudio.pages.dev') throw new Error('Use an HTTPS Learning Studio share link.')
+      if (resource.resource_type === 'video' && resource.external_url) {
+        const url = new URL(resource.external_url)
+        if (url.protocol !== 'https:' || url.username || url.password) throw new Error('Use a valid HTTPS video link.')
         external_url = url.href
       } else {
         if (!resource.file_path) throw new Error('This resource has no file.')
@@ -417,6 +418,7 @@ export default function ResourceCentre({ manage = false }: { manage?: boolean })
     setEditing(resource)
 
     setForm({
+      external_url: resource.external_url ?? '',
       title: resource.title,
       description: resource.description ?? '',
       curriculum: curriculumChoice,
@@ -618,6 +620,9 @@ export default function ResourceCentre({ manage = false }: { manage?: boolean })
 
       if (!editing && (!selectedClassId || !selectedSubjectId)) throw new Error('Select a class and subject before uploading.')
 
+      const link = form.resource_type === 'video' ? form.external_url.trim() : ''
+      if (link) { const url = new URL(link); if(url.protocol !== 'https:' || url.username || url.password || link.length > 2048) throw new Error('Enter a valid HTTPS video link.'); if(file || files.length) throw new Error('Choose either a link or a video upload, not both.'); }
+      if (form.resource_type === 'video' && !link && !file && !files.length && !editing?.file_path) throw new Error('Paste a video link or select a video file.')
       if (!editing && files.length > 0) {
         const count = await saveBulkResources(curriculum, level, subject)
         setMessage(`${count} resource${count === 1 ? '' : 's'} uploaded and organised successfully.`)
@@ -665,6 +670,8 @@ export default function ResourceCentre({ manage = false }: { manage?: boolean })
         subject,
         resource_type: form.resource_type,
         is_published: form.is_published,
+        external_url: link || null,
+        ...(link ? {file_path:null,file_name:null,file_size:null,mime_type:null} : {}),
       }
 
       if (editing) {
@@ -804,6 +811,7 @@ export default function ResourceCentre({ manage = false }: { manage?: boolean })
   async function openResource(
     resource: Resource,
   ) {
+    if (resource.external_url) { const url = new URL(resource.external_url); if(url.protocol === "https:" && !url.username && !url.password) window.open(url.href,"_blank","noopener,noreferrer"); return }
     if (!resource.file_path) {
       setError(
         'This resource does not have an uploaded file.',
@@ -1390,7 +1398,9 @@ export default function ResourceCentre({ manage = false }: { manage?: boolean })
 
               <input
                 type="file"
-                multiple={!editing}
+                accept={form.resource_type === "video" ? "video/*" : undefined}
+                disabled={form.resource_type === "video" && !!form.external_url.trim()}
+                multiple={!editing && form.resource_type !== "video"}
                 onChange={(event) => {
                   const selected = Array.from(event.target.files ?? [])
                   if (editing) setFile(selected[0] ?? null)
@@ -1410,6 +1420,7 @@ export default function ResourceCentre({ manage = false }: { manage?: boolean })
                 )}
             </label>
 
+            {form.resource_type === "video" && <label><span>Video link (Learning Studio, YouTube, Vimeo or other HTTPS video)</span><input type="url" placeholder="https://..." value={form.external_url} onChange={e=>{setForm({...form,external_url:e.target.value});setFile(null);setFiles([])}}/><small>Paste a link or upload a video file above. Links do not use video storage.</small></label>}
             <label className="resource-description">
               <span>Description</span>
               <textarea
@@ -1636,7 +1647,7 @@ export default function ResourceCentre({ manage = false }: { manage?: boolean })
                 {!browseClass && Array.from(resourceGroups.entries()).map(([className, subjectMap]) => { const count = Array.from(subjectMap.values()).reduce((n, years) => n + Array.from(years.values()).reduce((m, items) => m + items.length, 0), 0); return <button type="button" className="academic-browser-card" key={className} onClick={() => { setBrowseClass(className); setBrowseSubject(''); setBrowseYear('') }}><FolderOpen size={22} /><span><strong>{className}</strong><small>{count} resource{count === 1 ? '' : 's'}</small></span></button> })}
                 {browseClass && !browseSubject && <div className="academic-browser-stage"><button type="button" className="academic-back" onClick={() => setBrowseClass('')}>← All classes</button><h3>{browseClass}</h3><div className="academic-chip-grid">{Array.from(resourceGroups.get(browseClass)?.entries() ?? []).map(([subject, years]) => { const count = Array.from(years.values()).reduce((n, items) => n + items.length, 0); return <button type="button" className="academic-subject-chip" key={subject} onClick={() => setBrowseSubject(subject)}><BookOpen size={17} /><span>{subject}</span><small>{count}</small></button> })}</div></div>}
                 {browseClass && browseSubject && !browseYear && <div className="academic-browser-stage"><button type="button" className="academic-back" onClick={() => setBrowseSubject('')}>← {browseClass}</button><h3>{browseSubject}</h3><div className="academic-year-grid">{Array.from(resourceGroups.get(browseClass)?.get(browseSubject)?.entries() ?? []).sort(([a],[b]) => b.localeCompare(a)).map(([year, items]) => <button type="button" className="academic-year-card" key={year} onClick={() => setBrowseYear(year)}><strong>{year}</strong><small>{items.length} item{items.length === 1 ? '' : 's'}</small></button>)}</div></div>}
-                {browseClass && browseSubject && browseYear && <div className="academic-browser-stage"><button type="button" className="academic-back" onClick={() => setBrowseYear('')}>← {browseSubject}</button><div className="academic-stage-heading"><div><h3>{browseYear}</h3><p>{browseClass} · {browseSubject}</p></div></div><div className="resource-list compact-resource-list">{(resourceGroups.get(browseClass)?.get(browseSubject)?.get(browseYear) ?? []).map((resource) => <article className="resource-item compact-resource" key={resource.id}><div className="resource-item-icon"><FileText size={18} /></div><div className="resource-item-content"><strong>{resource.title}</strong>{resource.description && <small>{resource.description}</small>}</div><div className="resource-actions">{resource.file_path && <><button type="button" title="View" onClick={() => openResource(resource)}><Eye size={16} /></button><button type="button" title="Download" onClick={() => downloadResource(resource)}><Download size={16} /></button></>}{manage && currentRole === 'platform_owner' && resource.created_by === currentUserId && <button type="button" title="Share / Send for Review" onClick={() => openSharePanel(resource)}><Share2 size={16} /></button>}{manage && currentRole === 'platform_owner' && !['textbook','assessment'].includes(resource.resource_type) && <><button type="button" onClick={()=>void approvePublic(resource)}>Approve public</button><button type="button" onClick={()=>void withdrawPublic(resource)}>Withdraw public</button></>}{canManageResource(resource) && <><button type="button" title="Edit" onClick={() => openEditForm(resource)}><Edit3 size={16} /></button><button type="button" onClick={() => togglePublished(resource)}>{resource.is_published ? 'Unpublish' : 'Publish'}</button><button type="button" title="Delete" onClick={() => deleteResource(resource)}><Trash2 size={16} /></button></>}</div></article>)}</div></div>}
+                {browseClass && browseSubject && browseYear && <div className="academic-browser-stage"><button type="button" className="academic-back" onClick={() => setBrowseYear('')}>← {browseSubject}</button><div className="academic-stage-heading"><div><h3>{browseYear}</h3><p>{browseClass} · {browseSubject}</p></div></div><div className="resource-list compact-resource-list">{(resourceGroups.get(browseClass)?.get(browseSubject)?.get(browseYear) ?? []).map((resource) => <article className="resource-item compact-resource" key={resource.id}><div className="resource-item-icon"><FileText size={18} /></div><div className="resource-item-content"><strong>{resource.title}</strong>{resource.description && <small>{resource.description}</small>}</div><div className="resource-actions">{resource.external_url && <button type="button" onClick={()=>void openResource(resource)}>Watch video</button>}{resource.file_path && <><button type="button" title="View" onClick={() => openResource(resource)}><Eye size={16} /></button><button type="button" title="Download" onClick={() => downloadResource(resource)}><Download size={16} /></button></>}{manage && currentRole === 'platform_owner' && resource.created_by === currentUserId && <button type="button" title="Share / Send for Review" onClick={() => openSharePanel(resource)}><Share2 size={16} /></button>}{manage && currentRole === 'platform_owner' && !['textbook','assessment'].includes(resource.resource_type) && <><button type="button" onClick={()=>void approvePublic(resource)}>Approve public</button><button type="button" onClick={()=>void withdrawPublic(resource)}>Withdraw public</button></>}{canManageResource(resource) && <><button type="button" title="Edit" onClick={() => openEditForm(resource)}><Edit3 size={16} /></button><button type="button" onClick={() => togglePublished(resource)}>{resource.is_published ? 'Unpublish' : 'Publish'}</button><button type="button" title="Delete" onClick={() => deleteResource(resource)}><Trash2 size={16} /></button></>}</div></article>)}</div></div>}
               </div>
             )}
         </div>
