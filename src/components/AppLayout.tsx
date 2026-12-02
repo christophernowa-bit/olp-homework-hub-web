@@ -119,13 +119,15 @@ export default function AppLayout() {
 
           <NavLink
             to="/resources"
+            end
             className={({ isActive }) =>
               `nav-item${isActive ? ' active' : ''}`
             }
           >
             <BookOpen size={18} />
-            Resource Centre
+            {userRole === 'student' ? 'My Class Resources' : 'Resource Centre'}
           </NavLink>
+          {(userRole === 'teacher' || userRole === 'platform_owner') && <NavLink to="/resources/manage" className={({isActive}) => `nav-item${isActive ? ' active' : ''}`}><BookOpen size={18}/>Manage My Resources</NavLink>}
 
           <NavLink
             to="/settings"
