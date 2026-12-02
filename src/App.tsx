@@ -1,3 +1,4 @@
+import PublicLibrary from './pages/PublicLibrary'
 import { Navigate, Route, Routes } from 'react-router-dom'
 import Dashboard from './pages/Dashboard'
 import Classes from './pages/Classes'
@@ -20,6 +21,8 @@ export default function App() {
   return (
     <Routes>
       <Route path="/" element={<Landing />} />
+      <Route path="/library" element={<PublicLibrary />} />
+      <Route path="/library/:id" element={<PublicLibrary />} />
       <Route path="/login" element={<Login />} />
 
       <Route element={<ProtectedRoute />}>
@@ -28,7 +31,10 @@ export default function App() {
           <Route path="/classes" element={<Classes />} />
           <Route path="/assignments" element={<Assignments />} />
           <Route path="/discussions" element={<Discussions />} />
-          <Route path="/resources" element={<ResourceCentre />} />
+          <Route path="/resources" element={<ResourceCentre key="browse" />} />
+          <Route element={<RoleRoute allowedRoles={['teacher', 'platform_owner']} />}>
+            <Route path="/resources/manage" element={<ResourceCentre key="manage" manage />} />
+          </Route>
           <Route path="/settings" element={<Settings />} />
           <Route element={<RoleRoute allowedRoles={['teacher']} />}>
             <Route path="/support" element={<TeacherSupport />} />

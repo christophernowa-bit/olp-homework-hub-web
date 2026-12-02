@@ -3,7 +3,12 @@
   "compatibility_date": "2026-10-04",
   "assets": {
     "directory": "./dist",
-    "not_found_handling": "single-page-application"
+    "not_found_handling": "single-page-application",
+    "binding": "ASSETS",
+    "run_worker_first": [
+      "/sitemap.xml"
+    ]
   },
-  "previews": {}
+  "previews": {},
+  "main": "worker.js"
 }

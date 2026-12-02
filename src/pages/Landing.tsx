@@ -61,6 +61,7 @@ export default function Landing() {
           <span><strong>OLP Homework Hub</strong><small>Learn. Practise. Progress.</small></span>
         </Link>
         <nav className="landing-nav-links" aria-label="Main navigation">
+          <Link to="/library">Free educational resources</Link>
           <a href="#features">Features</a>
           <a href="#teachers-students">Who it helps</a>
           <a href="#how-it-works">How it works</a>
@@ -78,6 +79,7 @@ export default function Landing() {
           <h1>Learning doesn’t stop when the lesson ends.</h1>
           <p className="landing-hero-lead">OLP Homework Hub gives teachers one place to organise learning and gives students a clear, simple space to access their work.</p>
           <div className="landing-hero-actions">
+            <Link className="landing-button landing-button-secondary" to="/library">Browse Resource Centre</Link>
             <Link className="landing-button landing-button-primary landing-button-large" to="/login?view=signup">Get started <ArrowRight size={18} /></Link>
             <Link className="landing-button landing-button-secondary landing-button-large" to="/login">Sign in</Link>
           </div>

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import {
   BookOpen,
+  Video, ClipboardList, NotebookPen, GraduationCap, Files,
   Download,
   Edit3,
   Eye,
@@ -22,6 +23,7 @@ import {
 } from '../resourceOptions'
 
 type Resource = {
+  external_url?: string | null
   id: string
   title: string
   description: string | null
@@ -52,6 +54,7 @@ type TeacherProfile = {
 }
 
 type ResourceForm = {
+  external_url: string
   title: string
   description: string
   curriculum: string
@@ -66,6 +69,7 @@ type ResourceForm = {
 }
 
 const emptyForm: ResourceForm = {
+  external_url: '',
   title: '',
   description: '',
   curriculum: '',
@@ -79,7 +83,7 @@ const emptyForm: ResourceForm = {
   is_published: true,
 }
 
-export default function ResourceCentre() {
+export default function ResourceCentre({ manage = false }: { manage?: boolean }) {
   const [resources, setResources] = useState<Resource[]>([])
   const [loading, setLoading] = useState(true)
   const [message, setMessage] = useState('')
@@ -320,7 +324,45 @@ export default function ResourceCentre() {
     }
   }
 
+  async function approvePublic(resource: Resource) {
+    if (!manage || currentRole !== 'platform_owner') return
+    if (!window.confirm('Confirm that this material is authorised for public distribution and contains no private information.')) return
+    try {
+      let external_url: string | null = null
+      let public_file_path: string | null = null
+      if (resource.resource_type === 'video' && resource.external_url) {
+        const url = new URL(resource.external_url)
+        if (url.protocol !== 'https:' || url.username || url.password) throw new Error('Use a valid HTTPS video link.')
+        external_url = url.href
+      } else {
+        if (!resource.file_path) throw new Error('This resource has no file.')
+        const {data,error} = await supabase.storage.from('resources').download(resource.file_path)
+        if(error) throw error
+        public_file_path = resource.id + '/' + crypto.randomUUID()
+        const upload = await supabase.storage.from('approved-resources').upload(public_file_path,data,{contentType:resource.mime_type??'application/octet-stream'})
+        if(upload.error) throw upload.error
+      }
+      const {error} = await supabase.from('public_resource_catalog').upsert({resource_id:resource.id,title:resource.title,description:resource.description,curriculum:resource.curriculum,subject:resource.subject,level:resource.level,year:resource.year,resource_type:resource.resource_type,external_url,public_file_path})
+      if(error) throw error
+      setMessage('Resource approved for the public library.')
+      await refreshPublicEntries()
+    } catch(err) {setError(err instanceof Error?err.message:'Public approval failed.')}
+  }
+  const [publicEntries, setPublicEntries] = useState<{resource_id:string;title:string}[]>([])
+  async function refreshPublicEntries() {
+    const {data,error} = await supabase.from('public_resource_catalog').select('resource_id,title').order('title')
+    if(error) {setError(error.message);return}
+    setPublicEntries(data??[])
+  }
+  useEffect(()=>{if(manage && currentRole==='platform_owner') void refreshPublicEntries()},[manage,currentRole])
+  async function withdrawPublic(resource: {id:string}) {
+    if (!manage || currentRole !== 'platform_owner') return
+    if (!window.confirm('Withdraw this resource from the public library? Classroom access will remain unchanged.')) return
+    const {data,error}=await supabase.from('public_resource_catalog').delete().eq('resource_id',resource.id).select('resource_id')
+    if(error) setError(error.message);else if(!data?.length) {setError('No public entry was removed. Refresh the list and check your permissions.');await refreshPublicEntries()} else {setMessage('Resource withdrawn from public library.');await refreshPublicEntries()}
+  }
   function canManageResource(resource: Resource) {
+    if (!manage) return false
     return (
       currentRole === 'platform_owner' ||
       (
@@ -376,6 +418,7 @@ export default function ResourceCentre() {
     setEditing(resource)
 
     setForm({
+      external_url: resource.external_url ?? '',
       title: resource.title,
       description: resource.description ?? '',
       curriculum: curriculumChoice,
@@ -577,6 +620,10 @@ export default function ResourceCentre() {
 
       if (!editing && (!selectedClassId || !selectedSubjectId)) throw new Error('Select a class and subject before uploading.')
 
+      const link = form.resource_type === 'video' ? form.external_url.trim() : ''
+      if (link) { const url = new URL(link); if(url.protocol !== 'https:' || url.username || url.password || link.length > 2048) throw new Error('Enter a valid HTTPS video link.'); if(file || files.length) throw new Error('Choose either a link or a video upload, not both.'); }
+      if (form.resource_type === 'video' && file && !file.type.startsWith('video/')) throw new Error('Select a supported video file.')
+      if (form.resource_type === 'video' && !link && !file && !files.length && !editing?.file_path) throw new Error('Paste a video link or select a video file.')
       if (!editing && files.length > 0) {
         const count = await saveBulkResources(curriculum, level, subject)
         setMessage(`${count} resource${count === 1 ? '' : 's'} uploaded and organised successfully.`)
@@ -624,6 +671,8 @@ export default function ResourceCentre() {
         subject,
         resource_type: form.resource_type,
         is_published: form.is_published,
+        external_url: link || null,
+        ...(link ? {file_path:null,file_name:null,file_size:null,mime_type:null} : {}),
       }
 
       if (editing) {
@@ -644,9 +693,8 @@ export default function ResourceCentre() {
         await callResources('PATCH', currentRole!, payload)
 
         if (
-          fileDetails &&
           oldFilePath &&
-          oldFilePath !== fileDetails.filePath
+          (link || (fileDetails && oldFilePath !== fileDetails.filePath))
         ) {
           await removeUploadedFile(oldFilePath)
         }
@@ -763,6 +811,7 @@ export default function ResourceCentre() {
   async function openResource(
     resource: Resource,
   ) {
+    if (resource.external_url) { const url = new URL(resource.external_url); if(url.protocol === "https:" && !url.username && !url.password) window.open(url.href,"_blank","noopener,noreferrer"); return }
     if (!resource.file_path) {
       setError(
         'This resource does not have an uploaded file.',
@@ -975,35 +1024,36 @@ export default function ResourceCentre() {
     (teacher) => !sharedTeacherIds.includes(teacher.id),
   )
 
-  const filteredResources = useMemo(() => {
-    const term =
-      search.trim().toLowerCase()
-
-    if (!term) return resources
-
-    return resources.filter((resource) => {
-      return [
-        resource.title,
-        resource.description,
-        resource.curriculum,
-        resource.level,
-        resource.year,
-        resource.subject,
-        resource.resource_type,
-        resource.file_name,
-      ]
-        .filter(
-          (value) =>
-            value !== null &&
-            value !== undefined,
-        )
-        .some((value) =>
-          String(value)
-            .toLowerCase()
-            .includes(term),
-        )
-    })
-  }, [resources, search])
+  const [libraryType, setLibraryType] = useState('')
+  const [libraryCurriculum, setLibraryCurriculum] = useState('')
+  const [librarySubject, setLibrarySubject] = useState('')
+  const [libraryLevel, setLibraryLevel] = useState('')
+  const [libraryYear, setLibraryYear] = useState('')
+  const categories = [
+    { label: 'Past papers, marking keys & listening audio', types: ['past_paper','mark_scheme','audio'], Icon: Files, color: '#1d4ed8', bg: '#eaf1ff' },
+    { label: 'Learning Studio videos', types: ['video'], Icon: Video, color: '#7e22ce', bg: '#f3e8ff' },
+    { label: 'Worksheets', types: ['worksheet'], Icon: ClipboardList, color: '#15803d', bg: '#e8f7ed' },
+    { label: 'Revision notes', types: ['revision','lesson_note'], Icon: NotebookPen, color: '#b45309', bg: '#fff3dc' },
+    { label: 'Teacher resources', types: ['lesson_plan','scheme_of_work','presentation'], Icon: GraduationCap, color: '#0e7490', bg: '#e5f7fa' },
+    { label: 'Syllabuses', types: ['syllabus'], Icon: BookOpen, color: '#be185d', bg: '#fce7f3' },
+    { label: 'Other resources', types: ['document','image','other'], Icon: FolderOpen, color: '#475569', bg: '#edf1f5' },
+  ]
+  const activeCategory = categories.find(category => category.label === libraryType)
+  const filteredResources = resources.filter(resource => {
+    if (!manage && ['textbook','assessment'].includes(resource.resource_type)) return false
+    if (activeCategory && !activeCategory.types.includes(resource.resource_type)) return false
+    if (libraryCurriculum && resource.curriculum !== libraryCurriculum) return false
+    if (librarySubject && resource.subject !== librarySubject) return false
+    if (libraryLevel && resource.level !== libraryLevel) return false
+    if (libraryYear && String(resource.year) !== libraryYear) return false
+    const haystack = [resource.title, resource.description, resource.curriculum, resource.level, resource.year, resource.subject, resource.resource_type, resourceTypeOptions.find(option => option.value === resource.resource_type)?.label, resource.file_name].join(' ').toLowerCase()
+    return search.trim().toLowerCase().split(/\s+/).every(word => haystack.includes(word))
+  })
+  const filterValues = (key: 'curriculum' | 'subject' | 'level' | 'year') =>
+    Array.from(new Set(resources.filter(resource => key !== 'level' || !libraryCurriculum || resource.curriculum === libraryCurriculum).map(resource => resource[key]).filter(value => value !== null && value !== '').map(String))).sort((a,b) => key === 'year' ? b.localeCompare(a) : a.localeCompare(b, undefined, { numeric: true }))
+  useEffect(() => {
+    setBrowseClass(''); setBrowseSubject(''); setBrowseYear('')
+  }, [search, libraryType, libraryCurriculum, librarySubject, libraryLevel, libraryYear])
 
   const resourceGroups = useMemo(() => {
     const groups = new Map<string, Map<string, Map<string, Resource[]>>>()
@@ -1025,7 +1075,7 @@ export default function ResourceCentre() {
           <p className="eyebrow">
             {currentRole === 'platform_owner' ? 'PLATFORM ADMINISTRATION' : currentRole === 'student' ? 'STUDENT WORKSPACE' : 'TEACHER WORKSPACE'}
           </p>
-          <h1>Resource Centre</h1>
+          <h1>{manage ? 'Manage My Resources' : currentRole === 'student' ? 'My Class Resources' : 'Resource Centre'}</h1>
         </div>
 
         <button
@@ -1049,7 +1099,7 @@ export default function ResourceCentre() {
           </p>
         </div>
 
-        {currentRole !== 'student' && (
+        {manage && currentRole !== 'student' && (
           <button className="primary" type="button" onClick={openAddForm}>
             <Plus size={17} /> Add resource
           </button>
@@ -1068,7 +1118,13 @@ export default function ResourceCentre() {
         </div>
       )}
 
-      {showForm && (
+      {manage && currentRole === 'platform_owner' && <section className="panel" style={{marginBottom:20}}>
+        <h3>Public Library — Published Resources</h3>
+        <p className="muted">Withdraw public access here without deleting classroom resources.</p>
+        {publicEntries.length===0 ? <p>No publicly approved resources.</p> : publicEntries.map(entry=><div key={entry.resource_id} style={{display:'flex',alignItems:'center',justifyContent:'space-between',gap:12,flexWrap:'wrap',padding:'12px 0',borderBottom:'1px solid #ddd'}}><strong>{entry.title}</strong><button type="button" style={{background:'#b91c1c',color:'white',border:0,borderRadius:8,padding:'10px 14px',cursor:'pointer'}} onClick={()=>void withdrawPublic({id:entry.resource_id})}>Withdraw from public library</button></div>)}
+        <button type="button" onClick={()=>void refreshPublicEntries()}>Refresh public list</button>
+      </section>}
+      {manage && showForm && (
         <section className="panel resource-form-panel">
           <div className="panel-heading">
             <div>
@@ -1320,7 +1376,7 @@ export default function ResourceCentre() {
                 }
                 required
               >
-                {resourceTypeOptions.map(
+                {resourceTypeOptions.filter(option => !['textbook','assessment'].includes(option.value) || editing?.resource_type === option.value).map(
                   (option) => (
                     <option
                       key={option.value}
@@ -1342,10 +1398,12 @@ export default function ResourceCentre() {
 
               <input
                 type="file"
-                multiple={!editing}
+                accept={form.resource_type === "video" ? "video/*" : undefined}
+                disabled={form.resource_type === "video" && !!form.external_url.trim()}
+                multiple={!editing && form.resource_type !== "video"}
                 onChange={(event) => {
                   const selected = Array.from(event.target.files ?? [])
-                  if (editing) setFile(selected[0] ?? null)
+                  if (editing || form.resource_type === 'video') {setFile(selected[0] ?? null);setFiles([])}
                   else setFiles(selected)
                 }}
               />
@@ -1362,6 +1420,7 @@ export default function ResourceCentre() {
                 )}
             </label>
 
+            {form.resource_type === "video" && <label><span>Video link (Learning Studio, YouTube, Vimeo or other HTTPS video)</span><input type="url" placeholder="https://..." value={form.external_url} onChange={e=>{setForm({...form,external_url:e.target.value});setFile(null);setFiles([])}}/><small>Paste a link or upload a video file above. Links do not use video storage.</small></label>}
             <label className="resource-description">
               <span>Description</span>
               <textarea
@@ -1423,7 +1482,7 @@ export default function ResourceCentre() {
         </section>
       )}
 
-      {currentRole === 'platform_owner' && shareResource && (
+      {manage && currentRole === 'platform_owner' && shareResource && (
         <section className="panel resource-form-panel">
           <div className="panel-heading">
             <div>
@@ -1542,9 +1601,23 @@ export default function ResourceCentre() {
                     event.target.value,
                   )
                 }
-                placeholder="Search title, class, subject or year"
+                placeholder="Search title, topic, keyword or filename"
               />
             </div>
+          </div>
+
+          <div className="library-category-grid" aria-label="Resource categories">
+            <button type="button" aria-pressed={!libraryType} onClick={() => setLibraryType('')}><FolderOpen size={22}/> All resources</button>
+            {categories.map(category => <button type="button" key={category.label} style={{color:category.color,background:category.bg}} aria-pressed={libraryType === category.label} onClick={() => setLibraryType(category.label)}><category.Icon size={26}/><span>{category.label}</span></button>)}
+          </div>
+          <div className="library-filter-grid">
+            {([
+              ['Curriculum', 'curriculum', libraryCurriculum, (value: string) => { setLibraryCurriculum(value); setLibraryLevel('') }],
+              ['Subject', 'subject', librarySubject, setLibrarySubject],
+              ['Level', 'level', libraryLevel, setLibraryLevel],
+              ['Year', 'year', libraryYear, setLibraryYear],
+            ] as const).map(([label, key, value, setter]) => <label key={key}>{label}<select value={value} onChange={event => setter(event.target.value)}><option value="">All {label.toLowerCase()}s</option>{filterValues(key).map(option => <option key={option} value={option}>{option}</option>)}</select></label>)}
+            <button type="button" onClick={() => { setSearch(''); setLibraryType(''); setLibraryCurriculum(''); setLibrarySubject(''); setLibraryLevel(''); setLibraryYear('') }}>Clear filters</button>
           </div>
 
           {!loading &&
@@ -1553,12 +1626,12 @@ export default function ResourceCentre() {
               <div className="empty-state">
                 <FolderOpen size={32} />
                 <strong>
-                  {search
+                  {(search || libraryType || libraryCurriculum || librarySubject || libraryLevel || libraryYear)
                     ? 'No matching resources'
                     : 'No resources yet'}
                 </strong>
                 <p>
-                  {search
+                  {(search || libraryType || libraryCurriculum || librarySubject || libraryLevel || libraryYear)
                     ? 'Try a different search.'
                     : currentRole === 'student'
                       ? 'No learning resources have been assigned to your class yet.'
@@ -1574,12 +1647,12 @@ export default function ResourceCentre() {
                 {!browseClass && Array.from(resourceGroups.entries()).map(([className, subjectMap]) => { const count = Array.from(subjectMap.values()).reduce((n, years) => n + Array.from(years.values()).reduce((m, items) => m + items.length, 0), 0); return <button type="button" className="academic-browser-card" key={className} onClick={() => { setBrowseClass(className); setBrowseSubject(''); setBrowseYear('') }}><FolderOpen size={22} /><span><strong>{className}</strong><small>{count} resource{count === 1 ? '' : 's'}</small></span></button> })}
                 {browseClass && !browseSubject && <div className="academic-browser-stage"><button type="button" className="academic-back" onClick={() => setBrowseClass('')}>← All classes</button><h3>{browseClass}</h3><div className="academic-chip-grid">{Array.from(resourceGroups.get(browseClass)?.entries() ?? []).map(([subject, years]) => { const count = Array.from(years.values()).reduce((n, items) => n + items.length, 0); return <button type="button" className="academic-subject-chip" key={subject} onClick={() => setBrowseSubject(subject)}><BookOpen size={17} /><span>{subject}</span><small>{count}</small></button> })}</div></div>}
                 {browseClass && browseSubject && !browseYear && <div className="academic-browser-stage"><button type="button" className="academic-back" onClick={() => setBrowseSubject('')}>← {browseClass}</button><h3>{browseSubject}</h3><div className="academic-year-grid">{Array.from(resourceGroups.get(browseClass)?.get(browseSubject)?.entries() ?? []).sort(([a],[b]) => b.localeCompare(a)).map(([year, items]) => <button type="button" className="academic-year-card" key={year} onClick={() => setBrowseYear(year)}><strong>{year}</strong><small>{items.length} item{items.length === 1 ? '' : 's'}</small></button>)}</div></div>}
-                {browseClass && browseSubject && browseYear && <div className="academic-browser-stage"><button type="button" className="academic-back" onClick={() => setBrowseYear('')}>← {browseSubject}</button><div className="academic-stage-heading"><div><h3>{browseYear}</h3><p>{browseClass} · {browseSubject}</p></div></div><div className="resource-list compact-resource-list">{(resourceGroups.get(browseClass)?.get(browseSubject)?.get(browseYear) ?? []).map((resource) => <article className="resource-item compact-resource" key={resource.id}><div className="resource-item-icon"><FileText size={18} /></div><div className="resource-item-content"><strong>{resource.title}</strong>{resource.description && <small>{resource.description}</small>}</div><div className="resource-actions">{resource.file_path && <><button type="button" title="View" onClick={() => openResource(resource)}><Eye size={16} /></button><button type="button" title="Download" onClick={() => downloadResource(resource)}><Download size={16} /></button></>}{currentRole === 'platform_owner' && resource.created_by === currentUserId && <button type="button" title="Share / Send for Review" onClick={() => openSharePanel(resource)}><Share2 size={16} /></button>}{canManageResource(resource) && <><button type="button" title="Edit" onClick={() => openEditForm(resource)}><Edit3 size={16} /></button><button type="button" onClick={() => togglePublished(resource)}>{resource.is_published ? 'Unpublish' : 'Publish'}</button><button type="button" title="Delete" onClick={() => deleteResource(resource)}><Trash2 size={16} /></button></>}</div></article>)}</div></div>}
+                {browseClass && browseSubject && browseYear && <div className="academic-browser-stage"><button type="button" className="academic-back" onClick={() => setBrowseYear('')}>← {browseSubject}</button><div className="academic-stage-heading"><div><h3>{browseYear}</h3><p>{browseClass} · {browseSubject}</p></div></div><div className="resource-list compact-resource-list">{(resourceGroups.get(browseClass)?.get(browseSubject)?.get(browseYear) ?? []).map((resource) => <article className="resource-item compact-resource" key={resource.id}><div className="resource-item-icon"><FileText size={18} /></div><div className="resource-item-content"><strong>{resource.title}</strong>{resource.description && <small>{resource.description}</small>}</div><div className="resource-actions">{resource.external_url && <button type="button" onClick={()=>void openResource(resource)}>Watch video</button>}{resource.file_path && <><button type="button" title="View" onClick={() => openResource(resource)}><Eye size={16} /></button><button type="button" title="Download" onClick={() => downloadResource(resource)}><Download size={16} /></button></>}{manage && currentRole === 'platform_owner' && resource.created_by === currentUserId && <button type="button" title="Share / Send for Review" onClick={() => openSharePanel(resource)}><Share2 size={16} /></button>}{manage && currentRole === 'platform_owner' && !['textbook','assessment'].includes(resource.resource_type) && <><button type="button" onClick={()=>void approvePublic(resource)}>Approve public</button><button type="button" onClick={()=>void withdrawPublic(resource)}>Withdraw public</button></>}{canManageResource(resource) && <><button type="button" title="Edit" onClick={() => openEditForm(resource)}><Edit3 size={16} /></button><button type="button" onClick={() => togglePublished(resource)}>{resource.is_published ? 'Unpublish' : 'Publish'}</button><button type="button" title="Delete" onClick={() => deleteResource(resource)}><Trash2 size={16} /></button></>}</div></article>)}</div></div>}
               </div>
             )}
         </div>
 
-        {currentRole !== 'student' && <div className="panel quick">
+        {manage && currentRole !== 'student' && <div className="panel quick">
           <h3>Resource Centre</h3>
 
           <button
