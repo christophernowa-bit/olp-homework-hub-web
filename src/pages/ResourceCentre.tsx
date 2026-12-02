@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import {
   BookOpen,
+  Video, ClipboardList, NotebookPen, GraduationCap, Files,
   Download,
   Edit3,
   Eye,
@@ -79,7 +80,7 @@ const emptyForm: ResourceForm = {
   is_published: true,
 }
 
-export default function ResourceCentre() {
+export default function ResourceCentre({ manage = false }: { manage?: boolean }) {
   const [resources, setResources] = useState<Resource[]>([])
   const [loading, setLoading] = useState(true)
   const [message, setMessage] = useState('')
@@ -321,6 +322,7 @@ export default function ResourceCentre() {
   }
 
   function canManageResource(resource: Resource) {
+    if (!manage) return false
     return (
       currentRole === 'platform_owner' ||
       (
@@ -981,19 +983,17 @@ export default function ResourceCentre() {
   const [libraryLevel, setLibraryLevel] = useState('')
   const [libraryYear, setLibraryYear] = useState('')
   const categories = [
-    { label: 'Textbooks', types: ['textbook'] },
-    { label: 'Past papers', types: ['past_paper'] },
-    { label: 'Video lessons', types: ['video'] },
-    { label: 'Worksheets', types: ['worksheet'] },
-    { label: 'Revision notes', types: ['revision', 'lesson_note'] },
-    { label: 'Marking schemes', types: ['mark_scheme'] },
-    { label: 'Teacher resources', types: ['lesson_plan', 'scheme_of_work', 'presentation'] },
-    { label: 'Assessments', types: ['assessment'] },
-    { label: 'Audio resources', types: ['audio'] },
-    { label: 'Other resources', types: ['document', 'image', 'other'] },
+    { label: 'Past papers, marking keys & listening audio', types: ['past_paper','mark_scheme','audio'], Icon: Files, color: '#1d4ed8', bg: '#eaf1ff' },
+    { label: 'Learning Studio videos', types: ['video'], Icon: Video, color: '#7e22ce', bg: '#f3e8ff' },
+    { label: 'Worksheets', types: ['worksheet'], Icon: ClipboardList, color: '#15803d', bg: '#e8f7ed' },
+    { label: 'Revision notes', types: ['revision','lesson_note'], Icon: NotebookPen, color: '#b45309', bg: '#fff3dc' },
+    { label: 'Teacher resources', types: ['lesson_plan','scheme_of_work','presentation'], Icon: GraduationCap, color: '#0e7490', bg: '#e5f7fa' },
+    { label: 'Syllabuses', types: ['syllabus'], Icon: BookOpen, color: '#be185d', bg: '#fce7f3' },
+    { label: 'Other resources', types: ['document','image','other'], Icon: FolderOpen, color: '#475569', bg: '#edf1f5' },
   ]
   const activeCategory = categories.find(category => category.label === libraryType)
   const filteredResources = resources.filter(resource => {
+    if (!manage && ['textbook','assessment'].includes(resource.resource_type)) return false
     if (activeCategory && !activeCategory.types.includes(resource.resource_type)) return false
     if (libraryCurriculum && resource.curriculum !== libraryCurriculum) return false
     if (librarySubject && resource.subject !== librarySubject) return false
@@ -1028,7 +1028,7 @@ export default function ResourceCentre() {
           <p className="eyebrow">
             {currentRole === 'platform_owner' ? 'PLATFORM ADMINISTRATION' : currentRole === 'student' ? 'STUDENT WORKSPACE' : 'TEACHER WORKSPACE'}
           </p>
-          <h1>Resource Centre</h1>
+          <h1>{manage ? 'Manage My Resources' : currentRole === 'student' ? 'My Class Resources' : 'Resource Centre'}</h1>
         </div>
 
         <button
@@ -1052,7 +1052,7 @@ export default function ResourceCentre() {
           </p>
         </div>
 
-        {currentRole !== 'student' && (
+        {manage && currentRole !== 'student' && (
           <button className="primary" type="button" onClick={openAddForm}>
             <Plus size={17} /> Add resource
           </button>
@@ -1071,7 +1071,7 @@ export default function ResourceCentre() {
         </div>
       )}
 
-      {showForm && (
+      {manage && showForm && (
         <section className="panel resource-form-panel">
           <div className="panel-heading">
             <div>
@@ -1323,7 +1323,7 @@ export default function ResourceCentre() {
                 }
                 required
               >
-                {resourceTypeOptions.map(
+                {resourceTypeOptions.filter(option => !['textbook','assessment'].includes(option.value) || editing?.resource_type === option.value).map(
                   (option) => (
                     <option
                       key={option.value}
@@ -1426,7 +1426,7 @@ export default function ResourceCentre() {
         </section>
       )}
 
-      {currentRole === 'platform_owner' && shareResource && (
+      {manage && currentRole === 'platform_owner' && shareResource && (
         <section className="panel resource-form-panel">
           <div className="panel-heading">
             <div>
@@ -1551,8 +1551,8 @@ export default function ResourceCentre() {
           </div>
 
           <div className="library-category-grid" aria-label="Resource categories">
-            <button type="button" aria-pressed={!libraryType} onClick={() => setLibraryType('')}>All resources <small>{resources.length}</small></button>
-            {categories.map(category => <button type="button" key={category.label} aria-pressed={libraryType === category.label} onClick={() => setLibraryType(category.label)}><BookOpen size={18}/><span>{category.label}</span><small>{resources.filter(resource => category.types.includes(resource.resource_type)).length}</small></button>)}
+            <button type="button" aria-pressed={!libraryType} onClick={() => setLibraryType('')}><FolderOpen size={22}/> All resources</button>
+            {categories.map(category => <button type="button" key={category.label} style={{color:category.color,background:category.bg}} aria-pressed={libraryType === category.label} onClick={() => setLibraryType(category.label)}><category.Icon size={26}/><span>{category.label}</span></button>)}
           </div>
           <div className="library-filter-grid">
             {([
@@ -1591,12 +1591,12 @@ export default function ResourceCentre() {
                 {!browseClass && Array.from(resourceGroups.entries()).map(([className, subjectMap]) => { const count = Array.from(subjectMap.values()).reduce((n, years) => n + Array.from(years.values()).reduce((m, items) => m + items.length, 0), 0); return <button type="button" className="academic-browser-card" key={className} onClick={() => { setBrowseClass(className); setBrowseSubject(''); setBrowseYear('') }}><FolderOpen size={22} /><span><strong>{className}</strong><small>{count} resource{count === 1 ? '' : 's'}</small></span></button> })}
                 {browseClass && !browseSubject && <div className="academic-browser-stage"><button type="button" className="academic-back" onClick={() => setBrowseClass('')}>← All classes</button><h3>{browseClass}</h3><div className="academic-chip-grid">{Array.from(resourceGroups.get(browseClass)?.entries() ?? []).map(([subject, years]) => { const count = Array.from(years.values()).reduce((n, items) => n + items.length, 0); return <button type="button" className="academic-subject-chip" key={subject} onClick={() => setBrowseSubject(subject)}><BookOpen size={17} /><span>{subject}</span><small>{count}</small></button> })}</div></div>}
                 {browseClass && browseSubject && !browseYear && <div className="academic-browser-stage"><button type="button" className="academic-back" onClick={() => setBrowseSubject('')}>← {browseClass}</button><h3>{browseSubject}</h3><div className="academic-year-grid">{Array.from(resourceGroups.get(browseClass)?.get(browseSubject)?.entries() ?? []).sort(([a],[b]) => b.localeCompare(a)).map(([year, items]) => <button type="button" className="academic-year-card" key={year} onClick={() => setBrowseYear(year)}><strong>{year}</strong><small>{items.length} item{items.length === 1 ? '' : 's'}</small></button>)}</div></div>}
-                {browseClass && browseSubject && browseYear && <div className="academic-browser-stage"><button type="button" className="academic-back" onClick={() => setBrowseYear('')}>← {browseSubject}</button><div className="academic-stage-heading"><div><h3>{browseYear}</h3><p>{browseClass} · {browseSubject}</p></div></div><div className="resource-list compact-resource-list">{(resourceGroups.get(browseClass)?.get(browseSubject)?.get(browseYear) ?? []).map((resource) => <article className="resource-item compact-resource" key={resource.id}><div className="resource-item-icon"><FileText size={18} /></div><div className="resource-item-content"><strong>{resource.title}</strong>{resource.description && <small>{resource.description}</small>}</div><div className="resource-actions">{resource.file_path && <><button type="button" title="View" onClick={() => openResource(resource)}><Eye size={16} /></button><button type="button" title="Download" onClick={() => downloadResource(resource)}><Download size={16} /></button></>}{currentRole === 'platform_owner' && resource.created_by === currentUserId && <button type="button" title="Share / Send for Review" onClick={() => openSharePanel(resource)}><Share2 size={16} /></button>}{canManageResource(resource) && <><button type="button" title="Edit" onClick={() => openEditForm(resource)}><Edit3 size={16} /></button><button type="button" onClick={() => togglePublished(resource)}>{resource.is_published ? 'Unpublish' : 'Publish'}</button><button type="button" title="Delete" onClick={() => deleteResource(resource)}><Trash2 size={16} /></button></>}</div></article>)}</div></div>}
+                {browseClass && browseSubject && browseYear && <div className="academic-browser-stage"><button type="button" className="academic-back" onClick={() => setBrowseYear('')}>← {browseSubject}</button><div className="academic-stage-heading"><div><h3>{browseYear}</h3><p>{browseClass} · {browseSubject}</p></div></div><div className="resource-list compact-resource-list">{(resourceGroups.get(browseClass)?.get(browseSubject)?.get(browseYear) ?? []).map((resource) => <article className="resource-item compact-resource" key={resource.id}><div className="resource-item-icon"><FileText size={18} /></div><div className="resource-item-content"><strong>{resource.title}</strong>{resource.description && <small>{resource.description}</small>}</div><div className="resource-actions">{resource.file_path && <><button type="button" title="View" onClick={() => openResource(resource)}><Eye size={16} /></button><button type="button" title="Download" onClick={() => downloadResource(resource)}><Download size={16} /></button></>}{manage && currentRole === 'platform_owner' && resource.created_by === currentUserId && <button type="button" title="Share / Send for Review" onClick={() => openSharePanel(resource)}><Share2 size={16} /></button>}{canManageResource(resource) && <><button type="button" title="Edit" onClick={() => openEditForm(resource)}><Edit3 size={16} /></button><button type="button" onClick={() => togglePublished(resource)}>{resource.is_published ? 'Unpublish' : 'Publish'}</button><button type="button" title="Delete" onClick={() => deleteResource(resource)}><Trash2 size={16} /></button></>}</div></article>)}</div></div>}
               </div>
             )}
         </div>
 
-        {currentRole !== 'student' && <div className="panel quick">
+        {manage && currentRole !== 'student' && <div className="panel quick">
           <h3>Resource Centre</h3>
 
           <button
