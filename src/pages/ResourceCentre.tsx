@@ -1621,7 +1621,7 @@ export default function ResourceCentre({ manage = false }: { manage?: boolean })
           </div>
 
           <div className="library-category-grid" aria-label="Resource categories">
-            <button type="button" aria-pressed={!libraryType} onClick={() => setLibraryType('')}><FolderOpen size={22}/> All resources</button>
+            <button type="button" aria-pressed={!libraryType} onClick={() => setLibraryType('')}><FolderOpen size={22}/> {currentRole === 'student' ? 'All class resources' : 'All resources'}</button>
             {categories.map(category => <button type="button" key={category.label} style={{color:category.color,background:category.bg}} aria-pressed={libraryType === category.label} onClick={() => setLibraryType(category.label)}><category.Icon size={26}/><span>{category.label}</span></button>)}
           </div>
           <div className="library-filter-grid">
