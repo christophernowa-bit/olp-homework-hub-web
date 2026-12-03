@@ -1041,7 +1041,8 @@ export default function ResourceCentre({ manage = false }: { manage?: boolean })
     { label: 'Other resources', types: ['document','image','other'], Icon: FolderOpen, color: '#475569', bg: '#edf1f5' },
   ]
   const activeCategory = categories.find(category => category.label === libraryType)
-  const filteredResources = resources.filter(resource => {
+  const workspaceResources = currentRole === 'teacher' ? resources.filter(resource => resource.created_by === currentUserId) : resources
+  const filteredResources = workspaceResources.filter(resource => {
     if (!manage && ['textbook','assessment'].includes(resource.resource_type)) return false
     if (activeCategory && !activeCategory.types.includes(resource.resource_type)) return false
     if (libraryCurriculum && resource.curriculum !== libraryCurriculum) return false
@@ -1052,7 +1053,7 @@ export default function ResourceCentre({ manage = false }: { manage?: boolean })
     return search.trim().toLowerCase().split(/\s+/).every(word => haystack.includes(word))
   })
   const filterValues = (key: 'curriculum' | 'subject' | 'level' | 'year') =>
-    Array.from(new Set(resources.filter(resource => key !== 'level' || !libraryCurriculum || resource.curriculum === libraryCurriculum).map(resource => resource[key]).filter(value => value !== null && value !== '').map(String))).sort((a,b) => key === 'year' ? b.localeCompare(a) : a.localeCompare(b, undefined, { numeric: true }))
+    Array.from(new Set(workspaceResources.filter(resource => key !== 'level' || !libraryCurriculum || resource.curriculum === libraryCurriculum).map(resource => resource[key]).filter(value => value !== null && value !== '').map(String))).sort((a,b) => key === 'year' ? b.localeCompare(a) : a.localeCompare(b, undefined, { numeric: true }))
   useEffect(() => {
     setBrowseClass(''); setBrowseSubject(''); setBrowseYear('')
   }, [search, libraryType, libraryCurriculum, librarySubject, libraryLevel, libraryYear])
@@ -1071,7 +1072,7 @@ export default function ResourceCentre({ manage = false }: { manage?: boolean })
   }, [filteredResources])
 
   return (
-    <main className="main">
+    <main className="main compact-resource-workspace">
       <header className="topbar">
         <div>
           <p className="eyebrow">
@@ -1097,7 +1098,7 @@ export default function ResourceCentre({ manage = false }: { manage?: boolean })
             {currentRole === 'platform_owner' ? 'Manage teaching resources.' : currentRole === 'student' ? 'Your learning resources.' : 'Teaching resources.'}
           </h2>
           <p className="muted">
-            {currentRole === 'platform_owner' ? 'Upload, organise, publish and manage learning materials across OLP Homework Hub.' : currentRole === 'student' ? 'Browse resources assigned to your classes, organised by class, subject and year.' : 'Manage your teaching resources and access materials shared with you.'}
+            {currentRole === 'platform_owner' ? 'Upload, organise, publish and manage learning materials across OLP Homework Hub.' : currentRole === 'student' ? 'Browse resources assigned to your classes, organised by class, subject and year.' : 'Manage and browse your own uploaded teaching resources.'}
           </p>
         </div>
 
