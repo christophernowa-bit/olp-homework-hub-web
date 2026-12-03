@@ -1,3 +1,4 @@
+import OwnerClassInspection from '../components/OwnerClassInspection'
 import { useEffect, useMemo, useState } from 'react'
 import { BookOpen, Copy, Edit3, Plus, Search, Trash2, Users, X } from 'lucide-react'
 import { supabase } from '../lib/supabase'
@@ -121,7 +122,7 @@ function TeacherClasses({ workspaceRole }: { workspaceRole: 'teacher' | 'platfor
   const [resourceSearch, setResourceSearch] = useState('')
   const [resourcesLoading, setResourcesLoading] = useState(false)
   const [resourceBusyId, setResourceBusyId] = useState<string | null>(null)
-  const [ownerView, setOwnerView] = useState<'my' | 'all'>('my')
+  const [ownerView, setOwnerView] = useState<'my' | 'all'>('all')
   const [creatorNames, setCreatorNames] = useState<Record<string, string>>({})
   const [classBusyId, setClassBusyId] = useState<string | null>(null)
   const [subjectBusyId, setSubjectBusyId] = useState<string | null>(null)
@@ -690,6 +691,7 @@ function TeacherClasses({ workspaceRole }: { workspaceRole: 'teacher' | 'platfor
         <button className="secondary" type="button" onClick={() => setSelectedId(null)}>← Back to classes</button>
         {message && <p className="admin-message admin-message-success">{message}</p>}
         {error && <p className="admin-message admin-message-error">{error}</p>}
+        {workspaceRole === 'platform_owner' && selected && <OwnerClassInspection key={selected.id} classId={selected.id}/>}
         {workspaceRole === 'platform_owner' && !canManageSelected && (
           <p className="admin-message">
             Inspection mode: this class belongs to {creatorNames[selected.created_by] || 'another teacher'}. You can inspect subjects, students and assigned resources without changing the teacher's class.

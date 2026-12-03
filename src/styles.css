@@ -3203,3 +3203,5 @@
 .compact-resource-workspace .academic-subject-chip,.compact-resource-workspace .academic-year-card {padding:7px 9px;min-height:34px;border-radius:7px;gap:5px;}
 .compact-resource-workspace .academic-year-card strong {font-size:12px;}
 .compact-resource-workspace .academic-year-card small,.compact-resource-workspace .academic-subject-chip small {font-size:10px;}
+
+.compact-users .admin-user-list{gap:5px}.compact-users .admin-user-row{padding:7px 10px;gap:8px;border-radius:7px;min-height:0}.compact-users .admin-user-details strong{font-size:13px}.compact-users .admin-user-details span,.compact-users .admin-user-details small{font-size:11px}.compact-users .admin-user-role button,.compact-users .admin-user-role select{font-size:11px;padding:5px 8px;min-height:30px}

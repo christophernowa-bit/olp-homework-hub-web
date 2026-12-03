@@ -354,7 +354,7 @@ Deno.serve(async (req) => {
        */
       if (
         body.action === 'deactivate_teacher' ||
-        body.action === 'restore_teacher'
+        body.action === 'restore_teacher' || body.action === 'deactivate_student' || body.action === 'restore_student'
       ) {
         if (userId === caller.id) {
           return jsonResponse({ error: 'You cannot remove your own access.' }, 400)
@@ -370,15 +370,15 @@ Deno.serve(async (req) => {
           return jsonResponse({ error: 'Teacher not found.' }, 404)
         }
 
-        if (targetProfile.role !== 'teacher') {
-          return jsonResponse({ error: 'This action is only available for teacher accounts.' }, 400)
+        if (targetProfile.role !== (body.action.endsWith('_student')?'student':'teacher')) {
+          return jsonResponse({ error: 'Account role does not match this action.' }, 400)
         }
 
         const { error: accessError } = await admin.auth.admin.updateUserById(
           userId,
           {
             ban_duration:
-              body.action === 'deactivate_teacher' ? '876000h' : 'none',
+              body.action.startsWith('deactivate_') ? '876000h' : 'none',
           },
         )
 
@@ -388,9 +388,9 @@ Deno.serve(async (req) => {
 
         return jsonResponse({
           message:
-            body.action === 'deactivate_teacher'
-              ? 'Teacher access suspended.'
-              : 'Teacher access restored.',
+            body.action.startsWith('deactivate_')
+              ? 'Account access suspended.'
+              : 'Account access restored.',
         })
       }
 

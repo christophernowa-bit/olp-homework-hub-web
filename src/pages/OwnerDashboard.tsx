@@ -52,21 +52,22 @@ export default function OwnerDashboard() {
             </span>
           </Link>
 
-          <button type="button">
+          <Link className="secondary" to="/resources/manage">
             <BookOpen size={17} />
             <span>
               <strong>Resources</strong>
               <small>Manage shared learning resources</small>
             </span>
-          </button>
+          </Link>
 
-          <button type="button">
+          <Link className="secondary" to="/settings">
             <Settings size={17} />
             <span>
               <strong>Platform Settings</strong>
               <small>Configure OLP Homework Hub</small>
             </span>
-          </button>
+          </Link>
+          <Link className="secondary" to="/classes"><BookOpen size={17}/> Inspect classes and learner work</Link>
         </div>
 
         <div className="panel quick">

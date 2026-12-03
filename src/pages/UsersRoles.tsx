@@ -17,6 +17,7 @@ type PlatformUser = {
   full_name: string
   role: UserRole
   created_at: string
+  is_suspended?: boolean
 }
 
 export default function UsersRoles() {
@@ -25,6 +26,9 @@ export default function UsersRoles() {
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
   const [search, setSearch] = useState('')
+  const [unassignedOnly,setUnassignedOnly]=useState(false)
+  const [assigned,setAssigned]=useState<Set<string>>(new Set())
+  const [enrolmentsReady,setEnrolmentsReady]=useState(false)
 
   const [showAddUser, setShowAddUser] = useState(false)
   const [newEmail, setNewEmail] = useState('')
@@ -81,6 +85,8 @@ export default function UsersRoles() {
     try {
       const result = await callOwnerUsers('GET')
       setUsers(result.users ?? [])
+      const e=await supabase.from('class_enrolments').select('student_id,classes!inner(is_active)').eq('status','active').eq('classes.is_active',true)
+      if(e.error){setEnrolmentsReady(false);throw e.error}setAssigned(new Set((e.data??[]).map(x=>x.student_id)));setEnrolmentsReady(true)
     } catch (err) {
       setError(
         err instanceof Error
@@ -99,18 +105,17 @@ export default function UsersRoles() {
   const filteredUsers = useMemo(() => {
     const query = search.trim().toLowerCase()
 
-    if (!query) {
-      return users
-    }
+    const candidates=unassignedOnly?users.filter(u=>u.role==='student'&&!assigned.has(u.id)):users
+    if (!query) return candidates
 
-    return users.filter((user) => {
+    return candidates.filter((user) => {
       return (
         user.email.toLowerCase().includes(query) ||
         user.full_name.toLowerCase().includes(query) ||
         user.role.toLowerCase().includes(query)
       )
     })
-  }, [users, search])
+  }, [users, search,unassignedOnly,assigned])
 
   async function handleCreateUser(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -217,6 +222,7 @@ export default function UsersRoles() {
     }
   }
 
+  async function changeStudentAccess(user:PlatformUser){if(!window.confirm(user.is_suspended?"Restore this student?":"Remove this student from active access? Historical work will be preserved."))return;setUpdatingUserId(user.id);setError("");try{await callOwnerUsers("PATCH",{action:user.is_suspended?"restore_student":"deactivate_student",user_id:user.id});await loadUsers();setSuccess(user.is_suspended?"Student restored.":"Student access suspended.")}catch(e){setError(e instanceof Error?e.message:"Unable to update access.")}finally{setUpdatingUserId(null)}}
   function openPasswordReset(user: PlatformUser) {
     setPasswordUser(user)
     setNewPassword('')
@@ -245,7 +251,7 @@ export default function UsersRoles() {
   }
 
   return (
-    <main className="main">
+    <main className="main compact-resource-workspace compact-users">
       <header className="topbar">
         <div>
           <p className="eyebrow">PLATFORM ADMINISTRATION</p>
@@ -422,7 +428,7 @@ export default function UsersRoles() {
               </p>
             </div>
 
-            <div className="admin-search">
+            <label><input type="checkbox" disabled={!enrolmentsReady} checked={unassignedOnly} onChange={e=>setUnassignedOnly(e.target.checked)}/> Unassigned students only</label><div className="admin-search">
               <Search size={18} />
               <input
                 type="search"
@@ -461,7 +467,7 @@ export default function UsersRoles() {
 
                     <span>{user.email || 'No email available'}</span>
 
-                    <small>
+                    <small>{user.role==='student'&&enrolmentsReady?(assigned.has(user.id)?'Assigned · ':'Unassigned · '):''}{user.is_suspended?'Suspended · ':''}
                       Joined {formatDate(user.created_at)}
                     </small>
                   </div>
@@ -502,6 +508,7 @@ export default function UsersRoles() {
                       </button>
                     )}
 
+                    {user.role === "student" && <button type="button" className="secondary" disabled={updatingUserId===user.id} onClick={()=>void changeStudentAccess(user)}>{user.is_suspended?"Restore":"Remove"}</button>}
                     {updatingUserId === user.id && (
                       <small>Updating...</small>
                     )}

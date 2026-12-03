@@ -1,3 +1,4 @@
+import ContactSupport from './components/ContactSupport'
 import PublicLibrary from './pages/PublicLibrary'
 import { Navigate, Route, Routes } from 'react-router-dom'
 import Dashboard from './pages/Dashboard'
@@ -19,7 +20,7 @@ import Landing from './pages/Landing'
 
 export default function App() {
   return (
-    <Routes>
+    <><Routes>
       <Route path="/" element={<Landing />} />
       <Route path="/library" element={<PublicLibrary />} />
       <Route path="/library/:id" element={<PublicLibrary />} />
@@ -50,7 +51,7 @@ export default function App() {
       </Route>
 
       <Route path="*" element={<Navigate to="/" replace />} />
-    </Routes>
+    </Routes><ContactSupport/></>
   )
 }
 
