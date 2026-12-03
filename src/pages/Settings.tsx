@@ -1,10 +1,14 @@
 import { useEffect, useState } from 'react'
-import { Bell, CheckCircle, Lock, Save, User } from 'lucide-react'
+import { CheckCircle, Lock, User } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { getCurrentUserRole, type UserRole } from '../lib/userRole'
 
 export default function Settings() {
   const [userRole, setUserRole] = useState<UserRole | null>(null)
+  const [password,setPassword]=useState('')
+  const [message,setMessage]=useState('')
+  const [busy,setBusy]=useState(false)
+  async function savePassword(){if(password.length<8){setMessage('Enter at least eight characters.');return}setBusy(true);try{const {error}=await supabase.auth.updateUser({password});if(error)throw error;setPassword('');setMessage('Password updated.')}catch(e){setMessage(e instanceof Error?e.message:'Password update failed.')}finally{setBusy(false)}}
   const [connectionStatus, setConnectionStatus] = useState('Not tested')
 
   useEffect(() => {
@@ -32,7 +36,7 @@ export default function Settings() {
     <main className="main">
       <header className="topbar">
         <div>
-          <p className="eyebrow">TEACHER WORKSPACE</p>
+          <p className="eyebrow">{userRole === "platform_owner" ? "PLATFORM ADMINISTRATION" : "ACCOUNT SETTINGS"}</p>
           <h1>Settings</h1>
         </div>
         <button className="avatar" type="button">CN</button>
@@ -47,10 +51,7 @@ export default function Settings() {
           </p>
         </div>
 
-        <button className="primary" type="button">
-          <Save size={18} />
-          Save changes
-        </button>
+        
       </section>
 
       <section className="content-grid">
@@ -83,21 +84,8 @@ export default function Settings() {
         <div className="panel quick">
           <h3>Preferences</h3>
 
-          <button type="button">
-            <Bell size={17} />
-            <span>
-              <strong>Notifications</strong>
-              <small>Manage your alerts</small>
-            </span>
-          </button>
-
-          <button type="button">
-            <Lock size={17} />
-            <span>
-              <strong>Security</strong>
-              <small>Password and account access</small>
-            </span>
-          </button>
+          <div><Lock size={17}/><h3>Account security</h3><label>New password<input type="password" autoComplete="new-password" value={password} onChange={e=>setPassword(e.target.value)}/></label><button type="button" disabled={busy} onClick={()=>void savePassword()}>Update password</button><p role="status">{message}</p></div>
+          {userRole==="platform_owner"&&<div><h3>Support contact</h3><p>WhatsApp: +267 76993816</p><a href="https://wa.me/26776993816" target="_blank" rel="noopener noreferrer">Open support WhatsApp</a><p>Guided automatic responses enabled; no paid AI service.</p></div>}
 
           <button type="button" onClick={testSupabaseConnection}>
             <CheckCircle size={17} />
