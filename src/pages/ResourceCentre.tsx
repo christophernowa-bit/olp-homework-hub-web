@@ -348,6 +348,8 @@ export default function ResourceCentre({ manage = false }: { manage?: boolean })
       await refreshPublicEntries()
     } catch(err) {setError(err instanceof Error?err.message:'Public approval failed.')}
   }
+  const [showPublicManagement,setShowPublicManagement]=useState(false)
+  const [publicSearch,setPublicSearch]=useState('')
   const [publicEntries, setPublicEntries] = useState<{resource_id:string;title:string}[]>([])
   async function refreshPublicEntries() {
     const {data,error} = await supabase.from('public_resource_catalog').select('resource_id,title').order('title')
@@ -1119,10 +1121,11 @@ export default function ResourceCentre({ manage = false }: { manage?: boolean })
       )}
 
       {manage && currentRole === 'platform_owner' && <section className="panel" style={{marginBottom:20}}>
-        <h3>Public Library — Published Resources</h3>
+        <button type="button" aria-expanded={showPublicManagement} onClick={()=>setShowPublicManagement(v=>!v)}>{showPublicManagement ? "Close published resource management" : "Manage published resources"}</button>
+        {showPublicManagement && <><h3>Public Library — Published Resources</h3><input aria-label="Search published resources" placeholder="Search published resources to withdraw" value={publicSearch} onChange={e=>setPublicSearch(e.target.value)}/>
         <p className="muted">Withdraw public access here without deleting classroom resources.</p>
-        {publicEntries.length===0 ? <p>No publicly approved resources.</p> : publicEntries.map(entry=><div key={entry.resource_id} style={{display:'flex',alignItems:'center',justifyContent:'space-between',gap:12,flexWrap:'wrap',padding:'12px 0',borderBottom:'1px solid #ddd'}}><strong>{entry.title}</strong><button type="button" style={{background:'#b91c1c',color:'white',border:0,borderRadius:8,padding:'10px 14px',cursor:'pointer'}} onClick={()=>void withdrawPublic({id:entry.resource_id})}>Withdraw from public library</button></div>)}
-        <button type="button" onClick={()=>void refreshPublicEntries()}>Refresh public list</button>
+        {publicEntries.length===0 ? <p>No publicly approved resources.</p> : !publicSearch.trim()? <p>Search for a published resource to manage it.</p> : publicEntries.filter(entry=>entry.title.toLowerCase().includes(publicSearch.trim().toLowerCase())).map(entry=><div key={entry.resource_id} style={{display:'flex',alignItems:'center',justifyContent:'space-between',gap:12,flexWrap:'wrap',padding:'12px 0',borderBottom:'1px solid #ddd'}}><strong>{entry.title}</strong><button type="button" style={{background:'#b91c1c',color:'white',border:0,borderRadius:8,padding:'10px 14px',cursor:'pointer'}} onClick={()=>void withdrawPublic({id:entry.resource_id})}>Withdraw from public library</button></div>)}
+        <button type="button" onClick={()=>void refreshPublicEntries()}>Refresh public list</button></>}
       </section>}
       {manage && showForm && (
         <section className="panel resource-form-panel">
