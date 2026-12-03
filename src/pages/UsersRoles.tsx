@@ -17,6 +17,7 @@ type PlatformUser = {
   full_name: string
   role: UserRole
   created_at: string
+  is_suspended?: boolean
 }
 
 export default function UsersRoles() {
@@ -217,6 +218,7 @@ export default function UsersRoles() {
     }
   }
 
+  async function changeStudentAccess(user:PlatformUser){if(!window.confirm(user.is_suspended?"Restore this student?":"Remove this student from active access? Historical work will be preserved."))return;setUpdatingUserId(user.id);setError("");try{await callOwnerUsers("PATCH",{action:user.is_suspended?"restore_student":"deactivate_student",user_id:user.id});await loadUsers();setSuccess(user.is_suspended?"Student restored.":"Student access suspended.")}catch(e){setError(e instanceof Error?e.message:"Unable to update access.")}finally{setUpdatingUserId(null)}}
   function openPasswordReset(user: PlatformUser) {
     setPasswordUser(user)
     setNewPassword('')
@@ -245,7 +247,7 @@ export default function UsersRoles() {
   }
 
   return (
-    <main className="main">
+    <main className="main compact-resource-workspace compact-users">
       <header className="topbar">
         <div>
           <p className="eyebrow">PLATFORM ADMINISTRATION</p>
@@ -502,6 +504,7 @@ export default function UsersRoles() {
                       </button>
                     )}
 
+                    {user.role === "student" && <button type="button" className="secondary" disabled={updatingUserId===user.id} onClick={()=>void changeStudentAccess(user)}>{user.is_suspended?"Restore":"Remove"}</button>}
                     {updatingUserId === user.id && (
                       <small>Updating...</small>
                     )}
