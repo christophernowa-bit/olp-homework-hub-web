@@ -348,6 +348,8 @@ export default function ResourceCentre({ manage = false }: { manage?: boolean })
       await refreshPublicEntries()
     } catch(err) {setError(err instanceof Error?err.message:'Public approval failed.')}
   }
+  const [showPublicManagement,setShowPublicManagement]=useState(false)
+  const [publicSearch,setPublicSearch]=useState('')
   const [publicEntries, setPublicEntries] = useState<{resource_id:string;title:string}[]>([])
   async function refreshPublicEntries() {
     const {data,error} = await supabase.from('public_resource_catalog').select('resource_id,title').order('title')
@@ -1039,7 +1041,8 @@ export default function ResourceCentre({ manage = false }: { manage?: boolean })
     { label: 'Other resources', types: ['document','image','other'], Icon: FolderOpen, color: '#475569', bg: '#edf1f5' },
   ]
   const activeCategory = categories.find(category => category.label === libraryType)
-  const filteredResources = resources.filter(resource => {
+  const workspaceResources = currentRole === 'teacher' ? resources.filter(resource => resource.created_by === currentUserId) : resources
+  const filteredResources = workspaceResources.filter(resource => {
     if (!manage && ['textbook','assessment'].includes(resource.resource_type)) return false
     if (activeCategory && !activeCategory.types.includes(resource.resource_type)) return false
     if (libraryCurriculum && resource.curriculum !== libraryCurriculum) return false
@@ -1050,7 +1053,7 @@ export default function ResourceCentre({ manage = false }: { manage?: boolean })
     return search.trim().toLowerCase().split(/\s+/).every(word => haystack.includes(word))
   })
   const filterValues = (key: 'curriculum' | 'subject' | 'level' | 'year') =>
-    Array.from(new Set(resources.filter(resource => key !== 'level' || !libraryCurriculum || resource.curriculum === libraryCurriculum).map(resource => resource[key]).filter(value => value !== null && value !== '').map(String))).sort((a,b) => key === 'year' ? b.localeCompare(a) : a.localeCompare(b, undefined, { numeric: true }))
+    Array.from(new Set(workspaceResources.filter(resource => key !== 'level' || !libraryCurriculum || resource.curriculum === libraryCurriculum).map(resource => resource[key]).filter(value => value !== null && value !== '').map(String))).sort((a,b) => key === 'year' ? b.localeCompare(a) : a.localeCompare(b, undefined, { numeric: true }))
   useEffect(() => {
     setBrowseClass(''); setBrowseSubject(''); setBrowseYear('')
   }, [search, libraryType, libraryCurriculum, librarySubject, libraryLevel, libraryYear])
@@ -1069,7 +1072,7 @@ export default function ResourceCentre({ manage = false }: { manage?: boolean })
   }, [filteredResources])
 
   return (
-    <main className="main">
+    <main className="main compact-resource-workspace">
       <header className="topbar">
         <div>
           <p className="eyebrow">
@@ -1095,7 +1098,7 @@ export default function ResourceCentre({ manage = false }: { manage?: boolean })
             {currentRole === 'platform_owner' ? 'Manage teaching resources.' : currentRole === 'student' ? 'Your learning resources.' : 'Teaching resources.'}
           </h2>
           <p className="muted">
-            {currentRole === 'platform_owner' ? 'Upload, organise, publish and manage learning materials across OLP Homework Hub.' : currentRole === 'student' ? 'Browse resources assigned to your classes, organised by class, subject and year.' : 'Manage your teaching resources and access materials shared with you.'}
+            {currentRole === 'platform_owner' ? 'Upload, organise, publish and manage learning materials across OLP Homework Hub.' : currentRole === 'student' ? 'Browse resources assigned to your classes, organised by class, subject and year.' : 'Manage and browse your own uploaded teaching resources.'}
           </p>
         </div>
 
@@ -1119,10 +1122,11 @@ export default function ResourceCentre({ manage = false }: { manage?: boolean })
       )}
 
       {manage && currentRole === 'platform_owner' && <section className="panel" style={{marginBottom:20}}>
-        <h3>Public Library — Published Resources</h3>
+        <button type="button" aria-expanded={showPublicManagement} onClick={()=>setShowPublicManagement(v=>!v)}>{showPublicManagement ? "Close published resource management" : "Manage published resources"}</button>
+        {showPublicManagement && <><h3>Public Library — Published Resources</h3><input aria-label="Search published resources" placeholder="Search published resources to withdraw" value={publicSearch} onChange={e=>setPublicSearch(e.target.value)}/>
         <p className="muted">Withdraw public access here without deleting classroom resources.</p>
-        {publicEntries.length===0 ? <p>No publicly approved resources.</p> : publicEntries.map(entry=><div key={entry.resource_id} style={{display:'flex',alignItems:'center',justifyContent:'space-between',gap:12,flexWrap:'wrap',padding:'12px 0',borderBottom:'1px solid #ddd'}}><strong>{entry.title}</strong><button type="button" style={{background:'#b91c1c',color:'white',border:0,borderRadius:8,padding:'10px 14px',cursor:'pointer'}} onClick={()=>void withdrawPublic({id:entry.resource_id})}>Withdraw from public library</button></div>)}
-        <button type="button" onClick={()=>void refreshPublicEntries()}>Refresh public list</button>
+        {publicEntries.length===0 ? <p>No publicly approved resources.</p> : !publicSearch.trim()? <p>Search for a published resource to manage it.</p> : publicEntries.filter(entry=>entry.title.toLowerCase().includes(publicSearch.trim().toLowerCase())).map(entry=><div key={entry.resource_id} style={{display:'flex',alignItems:'center',justifyContent:'space-between',gap:12,flexWrap:'wrap',padding:'12px 0',borderBottom:'1px solid #ddd'}}><strong>{entry.title}</strong><button type="button" style={{background:'#b91c1c',color:'white',border:0,borderRadius:8,padding:'10px 14px',cursor:'pointer'}} onClick={()=>void withdrawPublic({id:entry.resource_id})}>Withdraw from public library</button></div>)}
+        <button type="button" onClick={()=>void refreshPublicEntries()}>Refresh public list</button></>}
       </section>}
       {manage && showForm && (
         <section className="panel resource-form-panel">
