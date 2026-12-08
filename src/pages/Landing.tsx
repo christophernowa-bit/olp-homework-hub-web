@@ -137,14 +137,14 @@ export default function Landing() {
           <span className="landing-audience-icon"><UsersRound size={25} /></span>
           <p className="landing-kicker-text">FOR TEACHERS</p>
           <h2>Organise learning with less friction.</h2>
-          <p>Create classes, prepare assignments and assessments, share resources and guide focused classroom discussions from one workspace.</p>
+          <p>Create classes, prepare assignments, share resources and guide focused classroom discussions from one workspace.</p>
           <Link to="/login?view=signup">Create a teacher account <ArrowRight size={17} /></Link>
         </article>
         <article className="landing-audience-card landing-student-card">
           <span className="landing-audience-icon"><GraduationCap size={25} /></span>
           <p className="landing-kicker-text">FOR STUDENTS</p>
           <h2>Know what to learn next.</h2>
-          <p>Access classwork, complete assignments, use learning resources, take assessments and join academic discussions in one clear space.</p>
+          <p>Access classwork, complete assignments, use learning resources, join academic discussions in one clear space.</p>
           <Link to="/login?view=signup">Create a student account <ArrowRight size={17} /></Link>
         </article>
       </section>
@@ -153,7 +153,7 @@ export default function Landing() {
         <div className="landing-section-heading">
           <p className="landing-kicker-text">ASSESSMENTS FROM START TO FINISH</p>
           <h2>A clearer journey for teachers and students.</h2>
-          <p>Build a paper, publish it to the right class, collect student work, review marking and return the result from the same workspace.</p>
+          <p>Create an assignment, publish it to the right class, collect student work, review marking and return the result from the same workspace.</p>
         </div>
         <div className="landing-assessment-flow" aria-label="OLP assessment workflow">
           <article><span>01</span><strong>Create</strong><p>Build structured questions and add the marking key.</p></article>
@@ -176,8 +176,8 @@ export default function Landing() {
       </section>
 
       <section className="landing-section" aria-labelledby="olp-platforms-title">
-        <div className="landing-section-heading"><p className="landing-kicker-text">CONNECTED OLP PLATFORMS</p><h2 id="olp-platforms-title">Assignments, live lessons and Maths explanations.</h2><p>Open your other OLP learning spaces. Use your existing OLP account and sign in separately on each platform.</p></div>
-        <div className="landing-hero-actions"><a className="landing-button landing-button-secondary" href="https://olp-classroom.pages.dev/" target="_blank" rel="noopener noreferrer">Virtual Classroom <ArrowRight size={18} /></a><a className="landing-button landing-button-secondary" href="https://olp-maths-studio.christophernowa.chatgpt.site/studio" target="_blank" rel="noopener noreferrer">Maths Studio <ArrowRight size={18} /></a></div>
+        <div className="landing-section-heading"><p className="landing-kicker-text">CONNECTED OLP PLATFORMS</p><h2 id="olp-platforms-title">Assignments, live lessons and video lessons.</h2><p>Open your other OLP learning spaces. Use your existing OLP account and sign in separately on each platform.</p></div>
+        <div className="landing-hero-actions"><a className="landing-button landing-button-secondary" href="https://olp-classroom.pages.dev/" target="_blank" rel="noopener noreferrer">Virtual Classroom <ArrowRight size={18} /></a><a className="landing-button landing-button-secondary" href="https://olpmathsstudio.pages.dev/" target="_blank" rel="noopener noreferrer">Learning Studio <ArrowRight size={18} /></a><a className="landing-button landing-button-secondary" href="https://elf-studying-team.pages.dev/" target="_blank" rel="noopener noreferrer">ELF Studying <ArrowRight size={18} /></a></div>
       </section>
 
       <section className="landing-section" id="faq" aria-labelledby="olp-faq-heading">
