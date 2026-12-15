@@ -176,8 +176,8 @@ export default function Landing() {
       </section>
 
       <section className="landing-section" aria-labelledby="olp-platforms-title">
-        <div className="landing-section-heading"><p className="landing-kicker-text">CONNECTED OLP PLATFORMS</p><h2 id="olp-platforms-title">Assignments, live lessons and video lessons.</h2><p>Open your other OLP learning spaces. Use your existing OLP account and sign in separately on each platform.</p></div>
-        <div className="landing-hero-actions"><a className="landing-button landing-button-secondary" href="https://olp-classroom.pages.dev/" target="_blank" rel="noopener noreferrer">Virtual Classroom <ArrowRight size={18} /></a><a className="landing-button landing-button-secondary" href="https://olpmathsstudio.pages.dev/" target="_blank" rel="noopener noreferrer">Learning Studio <ArrowRight size={18} /></a><a className="landing-button landing-button-secondary" href="https://elf-studying-team.pages.dev/" target="_blank" rel="noopener noreferrer">ELF Studying <ArrowRight size={18} /></a></div>
+        <div className="landing-section-heading"><p className="landing-kicker-text">CONNECTED OLP PLATFORMS</p><h2 id="olp-platforms-title">Assignments and live lessons.</h2><p>Open your other OLP learning spaces. Use your existing OLP account and sign in separately on each platform.</p></div>
+        <div className="landing-hero-actions"><a className="landing-button landing-button-secondary" href="https://olp-classroom.pages.dev/" target="_blank" rel="noopener noreferrer">Virtual Classroom <ArrowRight size={18} /></a><a className="landing-button landing-button-secondary" href="https://elf-studying-team.pages.dev/" target="_blank" rel="noopener noreferrer">ELF Studying <ArrowRight size={18} /></a></div>
       </section>
 
       <section className="landing-section" id="faq" aria-labelledby="olp-faq-heading">
