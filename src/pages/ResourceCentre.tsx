@@ -1037,7 +1037,7 @@ export default function ResourceCentre({ manage = false }: { manage?: boolean })
   const [libraryYear, setLibraryYear] = useState('')
   const categories = [
     { label: 'Past papers, marking keys & listening audio', types: ['past_paper','mark_scheme','audio'], Icon: Files, color: '#1d4ed8', bg: '#eaf1ff' },
-    { label: 'Learning Studio videos', types: ['video'], Icon: Video, color: '#7e22ce', bg: '#f3e8ff' },
+    { label: 'Video lessons', types: ['video'], Icon: Video, color: '#7e22ce', bg: '#f3e8ff' },
     { label: 'Worksheets', types: ['worksheet'], Icon: ClipboardList, color: '#15803d', bg: '#e8f7ed' },
     { label: 'Revision notes', types: ['revision','lesson_note'], Icon: NotebookPen, color: '#b45309', bg: '#fff3dc' },
     { label: 'Teacher resources', types: ['lesson_plan','scheme_of_work','presentation'], Icon: GraduationCap, color: '#0e7490', bg: '#e5f7fa' },
@@ -1434,7 +1434,7 @@ export default function ResourceCentre({ manage = false }: { manage?: boolean })
                 )}
             </label>
 
-            {form.resource_type === "video" && <label><span>Video link (Learning Studio, YouTube, Vimeo or other HTTPS video)</span><input type="url" placeholder="https://..." value={form.external_url} onChange={e=>{setForm({...form,external_url:e.target.value});setFile(null);setFiles([])}}/><small>Paste a link or upload a video file above. Links do not use video storage.</small></label>}
+            {form.resource_type === "video" && <label><span>Video link (YouTube, Vimeo or other HTTPS video)</span><input type="url" placeholder="https://..." value={form.external_url} onChange={e=>{setForm({...form,external_url:e.target.value});setFile(null);setFiles([])}}/><small>Paste a link or upload a video file above. Links do not use video storage.</small></label>}
             <label className="resource-description">
               <span>Description</span>
               <textarea
