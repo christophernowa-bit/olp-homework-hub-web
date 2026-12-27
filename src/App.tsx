@@ -16,7 +16,8 @@ import UsersRoles from './pages/UsersRoles'
 import TeachersForum from './pages/TeachersForum'
 import TeacherSupport from './pages/TeacherSupport'
 import OwnerSupportInbox from './pages/OwnerSupportInbox'
-import Landing from './pages/Landing'  
+import Landing from './pages/Landing'
+import OfflineResources from './components/OfflineResources'  
 
 export default function App() {
   return (
@@ -51,7 +52,7 @@ export default function App() {
       </Route>
 
       <Route path="*" element={<Navigate to="/" replace />} />
-    </Routes><ContactSupport/></>
+    </Routes><ContactSupport/><OfflineResources/></>
   )
 }
 
