@@ -3235,3 +3235,14 @@
     padding-top: 56px;
   }
 }
+
+
+/* OLP mobile app: selected offline resources */
+.offline-manager{position:fixed;right:18px;bottom:18px;z-index:1000;font-size:14px}
+.offline-toggle{border:0;border-radius:999px;padding:12px 17px;background:#172033;color:#fff;box-shadow:0 8px 24px rgba(15,23,42,.2);font-weight:700}
+.offline-toggle span{display:inline-grid;place-items:center;min-width:21px;height:21px;margin-left:6px;border-radius:50%;background:#fff;color:#172033;font-size:11px}
+.offline-panel{width:min(360px,calc(100vw - 32px));max-height:70vh;overflow:auto;margin-top:9px;padding:17px;border:1px solid #dce3ed;border-radius:15px;background:#fff;box-shadow:0 12px 38px rgba(15,23,42,.18)}
+.offline-panel h3{margin:0 0 7px;font-size:16px}.offline-panel p{margin:0 0 12px;color:#64748b;font-size:12px;line-height:1.5}
+.offline-panel form{display:grid;gap:8px}.offline-panel input{width:100%;min-height:42px;padding:9px 11px;border:1px solid #d7dee8;border-radius:8px;font:inherit;font-size:13px}.offline-panel form button{justify-content:center}.offline-panel button:disabled{opacity:.6}
+.offline-message{margin:10px 0!important;color:#344054!important}.offline-saved{display:grid;gap:8px;margin-top:14px;padding-top:12px;border-top:1px solid #e5e9f0}.offline-saved>strong{font-size:12px}.offline-saved>small{color:#7a8494}.offline-saved-item{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px}.offline-saved-item span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.offline-saved-item button{flex-shrink:0;border:0;background:transparent;color:#3157d5;font-size:12px;font-weight:700}
+@media(max-width:600px){.offline-manager{right:12px;bottom:12px}.offline-toggle{padding:11px 14px}.offline-panel{width:calc(100vw - 24px)}}
