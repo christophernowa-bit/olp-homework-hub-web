@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import type { FormEvent } from 'react'
 
 type WorkerReply = { ok: boolean; message?: string; items?: string[] }
 
@@ -29,7 +30,7 @@ export default function OfflineResources() {
 
   useEffect(() => { if (open) void refresh() }, [open])
 
-  const save = async (event: React.FormEvent) => {
+  const save = async (event: FormEvent) => {
     event.preventDefault()
     setBusy(true); setMessage('')
     try {
