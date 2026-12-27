@@ -18,17 +18,24 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
   const request = event.request
   const url = new URL(request.url)
-  if (request.method !== 'GET' || url.origin !== self.location.origin) return
-  if (request.mode === 'navigate') {
-    event.respondWith(fetch(request).catch(async () => (await caches.match(request)) || (await caches.match('/index.html'))))
-    return
-  }
-  if (url.pathname.startsWith('/assets/')) {
-    event.respondWith(caches.match(request).then((cached) => cached || fetch(request).then((response) => {
-      if (response.ok) { const copy = response.clone(); caches.open(SHELL_CACHE).then((cache) => cache.put(request, copy)) }
+  if (request.method !== 'GET') return
+  event.respondWith((async () => {
+    const selected = await caches.open(SELECTED_CACHE)
+    const saved = await selected.match(request)
+    if (saved) return saved
+    if (url.origin !== self.location.origin) return fetch(request)
+    if (request.mode === 'navigate') {
+      return fetch(request).catch(async () => (await caches.match(request)) || (await caches.match('/index.html')))
+    }
+    if (url.pathname.startsWith('/assets/')) {
+      const cached = await caches.match(request)
+      if (cached) return cached
+      const response = await fetch(request)
+      if (response.ok) await (await caches.open(SHELL_CACHE)).put(request, response.clone())
       return response
-    })))
-  }
+    }
+    return fetch(request)
+  })())
 })
 
 self.addEventListener('message', (event) => {
